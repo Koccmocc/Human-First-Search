@@ -12,6 +12,9 @@ For indexer development, start with [the handoff guide](docs/indexer-handoff.md)
 input fields, stable IDs, updates/chunks and verification of the local development
 snapshot. The export contract is schema 1; current extraction is `semantic-text-v6`.
 
+The [current v6 corpus report](docs/v6-corpus-2026-11-28.md) records a verified
+500-page snapshot across six hosts, its provenance and sampled quality limits.
+
 A short Ukrainian presentation of the crawler is available as
 [PDF](docs/presentation/crawler-short.pdf) and editable
 [PowerPoint](docs/presentation/crawler-short.pptx), with

@@ -25,6 +25,7 @@ DOCUMENTS = (
     "filtered-corpus-2026-11-16.md",
     "title-container-fallback.md",
     "control-label-filter.md",
+    "v6-corpus-2026-11-28.md",
 )
 
 

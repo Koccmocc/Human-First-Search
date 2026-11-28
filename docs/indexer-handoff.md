@@ -1,18 +1,18 @@
 # Crawler handoff to the indexer
 
 This is the crawler producer's schema-1 contract and ingestion guide. Handoff
-archives contain audited saved snapshots. Final corpus size/quality and acceptance
-by the real indexer remain separate integration work.
+archives contain audited saved snapshots. Further corpus curation and acceptance
+by the real indexer remain separate work.
 
 ## Create a handoff archive
 
 From the source checkout, after a successful crawl saved both corpus and journal:
 
 ```powershell
-python tools/package_run.py data/indexer-v4-20261116T164822Z-run.json --output data/indexer-handoff.zip --source-commit b2a706069df65a4d91d5de6219d59ffd3c716053
+python tools/package_run.py data/v6-500-20261128T215127Z-run.json --output data/indexer-handoff-v6-500.zip --source-commit d7aec4a561555f2e9979e4d0489c02f2a2678ef1
 ```
 
-Those example paths/revision refer to the local v4 pilot. For another run, supply
+Those example paths/revision refer to the saved v6 run. For another run, supply
 its own manifest and the full lowercase Git hash of the producing crawler code.
 Do not substitute today's `HEAD` for the revision that produced an older snapshot.
 The caller declares this revision: the manifest currently stores neither a Git
@@ -34,10 +34,12 @@ the final copy can leave an incomplete destination.
 
 ## Start with the saved snapshot
 
-The latest local handoff is `data/indexer-handoff-filtered-500.zip`: 500 pages
-from six delivering hosts under `url-export-v1`. See the
-[filtered corpus report](filtered-corpus-2026-11-16.md) for provenance, hashes,
-comparison and quality limits. Earlier unfiltered packages remain baseline samples.
+The latest local handoff is `data/indexer-handoff-v6-500.zip`: 500 pages from six
+delivering hosts, extracted by `semantic-text-v6` under `url-export-v1`. See the
+[v6 corpus report](v6-corpus-2026-11-28.md) for provenance, hashes, comparison
+and sampled quality limits. The earlier `data/indexer-handoff-filtered-500.zip`
+retains its original v4 records; see the
+[previous filtered report](filtered-corpus-2026-11-16.md). Older packages remain baselines.
 
 Unpack the archive and run from its root with Python 3:
 
@@ -177,6 +179,6 @@ claimed as completed by crawler-only tests.
 The newer 500-page snapshot reaches the lower planned 500–1000-page corpus size.
 Body fallback, in-page navigation and directory/archive/release-list content can
 remain. Language admission is statistical, and page sources are quality-review
-signals rather than quality guarantees. The accompanying extraction review
-records the v4 improvement and residual cases. Transfer a completed, audited
+signals rather than quality guarantees. The [current corpus review](v6-corpus-2026-11-28.md)
+records the v6 snapshot and residual cases. Transfer a completed, audited
 snapshot as one unit; interrupted crawler output may be partial.
