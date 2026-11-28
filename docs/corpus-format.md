@@ -13,7 +13,7 @@ a schema bump. Start with the [indexer handoff guide](indexer-handoff.md).
 | Field | Current meaning |
 | --- | --- |
 | `schema_version` | Integer `1` |
-| `extractor_version` | `semantic-text-v5`: current `HtmlDocument::main_text()` rules |
+| `extractor_version` | `semantic-text-v6`: current `HtmlDocument::main_text()` rules |
 | `url_normalization_version` | `lexbor-url-v1`: current HTTP(S) URL resolution/serialization rules |
 | `page_id` | `sha256:` plus the SHA-256 of the canonical final URL |
 | `url` | Canonical final HTTP(S) URL, without fragment |
@@ -36,7 +36,7 @@ belongs to extraction; hashing and serialization do not additionally normalize
 Unicode or whitespace. Bump the corresponding version tag when extraction or
 URL normalization rules change.
 
-`semantic-text-v5` chooses the first nonempty HTML `main`, otherwise the first
+`semantic-text-v6` chooses the first nonempty HTML `main`, otherwise the first
 nonempty HTML `article`, otherwise the first nonempty HTML element with exact
 `role="main"`, otherwise the heading fallback below, otherwise title-container
 selection, otherwise filtered body.
@@ -44,9 +44,14 @@ The role branch reports `main_role`.
 It trims HTML ASCII whitespace and accepts only the single lowercase role;
 role lists and broader ARIA role resolution are not implemented.
 It skips script/style/template,
-nav/aside/footer and `hidden` subtrees; normalization retains the original body
-whitespace/entity rules. Content headers are retained. Container emptiness is
+nav/aside/footer, button/select and `hidden` subtrees; normalization retains the
+original body whitespace/entity rules. Content headers are retained. Container emptiness is
 checked after filtering. Only HTML-namespace containers qualify.
+Omitted button/select subtrees act as whitespace between adjacent words, without
+introducing leading/trailing spaces or weakening existing block boundaries.
+Forms, ordinary form text and textarea contents are retained. Control labels do
+not count toward the heading/title-container byte gates. Basic `body_text()`
+and link discovery keep their previous rules.
 
 The `heading` branch uses one HTML `h1` outside skipped subtrees, or one HTML
 `h2` only when no such h1 exists. Multiple h1s reject heading selection; a present
@@ -78,6 +83,9 @@ Version v3 adds `heading`; older semantic branches keep their previous priority.
 Version v4 extends that branch to a unique h2 on documents without h1, retaining
 the same source label and content gate. See the [controlled h2 review](h2-fallback.md).
 Version v5 adds `title_container`; older selection branches are unchanged.
+Version v6 filters button/select labels across all semantic branches. See the
+[control-label review](control-label-filter.md) for the rule, tradeoffs and
+identical-HTML comparison. No new source label or schema change is introduced.
 Unmarked boilerplate within a heading region can remain, and useful text before
 the heading or outside its parent can be omitted. The heuristic does not prove
 that the selected region is a complete article.

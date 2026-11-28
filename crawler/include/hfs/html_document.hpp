@@ -7,7 +7,7 @@
 
 namespace hfs {
 
-inline constexpr std::string_view html_extractor_version{"semantic-text-v5"};
+inline constexpr std::string_view html_extractor_version{"semantic-text-v6"};
 
 enum class HtmlTextSource { main, article, body, main_role, heading, title_container };
 
@@ -44,7 +44,8 @@ public:
     // Before body fallback, try a unique direct body div/section beginning with the
     // document title in a block wrapper, with 200 bytes after that leading child.
     // One nested title wrapper is allowed; otherwise return filtered body.
-    // Ignores nav/aside/footer and hidden subtrees, plus script/style/template. This is a
+    // Ignores nav/aside/footer, button/select and hidden subtrees, plus script/style/template.
+    // Omitted controls separate adjacent words; forms and textareas are retained. This is a
     // semantic-container heuristic, without CSS evaluation or content scoring.
     [[nodiscard]] auto main_text() const -> HtmlText;
 

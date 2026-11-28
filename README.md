@@ -10,7 +10,7 @@ Development is independent of the team's Python/API/UI.
 
 For indexer development, start with [the handoff guide](docs/indexer-handoff.md):
 input fields, stable IDs, updates/chunks and verification of the local development
-snapshot. The export contract is schema 1; current extraction is `semantic-text-v5`.
+snapshot. The export contract is schema 1; current extraction is `semantic-text-v6`.
 
 A short Ukrainian presentation of the crawler is available as
 [PDF](docs/presentation/crawler-short.pdf) and editable
@@ -399,10 +399,14 @@ Emptiness is checked after normalization and filtering. Candidates
 inside ignored subtrees are not considered.
 
 All paths share the body's whitespace/entity handling, additionally skipping
-HTML `nav`, `aside`, `footer` and elements with a `hidden` attribute. Headers are
-retained because content headings/bylines often live inside them. Body fallback
+HTML `nav`, `aside`, `footer`, `button`, `select` and elements with a `hidden`
+attribute. Headers are retained because content headings/bylines often live
+inside them. Body fallback
 also applies these filters. `body_text()` remains available as the basic body
 extraction primitive with its original skip rules.
+Omitted controls separate adjacent words. Forms, ordinary form instructions and
+textarea contents remain available. See the [control-label review](docs/control-label-filter.md)
+for the bounded rule and its observed effects on saved HTML.
 
 The selector walks DOM links iteratively. Empty candidates' subtrees are not
 rescanned for the same tag, keeping deeply nested empty markup from causing
@@ -430,7 +434,7 @@ container's introductory/section text. See the
 identical-HTML comparisons. `body_text()` and all-document links are unchanged.
 
 The crawl loop hashes and deduplicates the selected text. JSONL labels the policy
-`semantic-text-v5` and records `text_source` so fallback selection is visible. Changing
+`semantic-text-v6` and records `text_source` so fallback selection is visible. Changing
 selection rules can change `text_hash` while URL-based `page_id` stays stable.
 Link discovery still uses `links()` across the whole document, including outside
 the selected container and on pages skipped as text duplicates.

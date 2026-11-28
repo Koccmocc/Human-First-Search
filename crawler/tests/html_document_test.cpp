@@ -416,6 +416,50 @@ TEST(HtmlDocument, TitleContainerBoundsUnwrappingAndUsesNormalizedUtf8ByteGate)
     EXPECT_EQ(hfs::HtmlDocument{deep}.main_text().source, hfs::HtmlTextSource::body);
 }
 
+TEST(HtmlDocument, MainTextOmitsButtonAndSelectLabelsWithoutChangingBodyTextOrLinks)
+{
+    for (const auto* container : {"main", "article", "body"}) {
+        SCOPED_TRACE(container);
+        const hfs::HtmlDocument document{"<" + std::string{container} + ">"
+            "<form><p>Useful instructions</p><button>Search <b>now</b>"
+            "<a href='/control-help'>Help</a></button>"
+            "<select><optgroup label='Scope'><option>Documentation</option>"
+            "<option>Changelog</option></optgroup></select>"
+            "<textarea>Example code</textarea></form><p>Article text</p></" + container + ">"};
+        EXPECT_EQ(document.main_text().text, "Useful instructions\nExample code\nArticle text");
+        EXPECT_EQ(document.body_text(), "Useful instructions\nSearch nowHelpDocumentationChangelogExample code\nArticle text");
+        EXPECT_EQ(document.links(), (std::vector<std::string>{"/control-help"}));
+    }
+}
+
+TEST(HtmlDocument, OmittedControlsPreserveInlineWordBoundaries)
+{
+    const hfs::HtmlDocument document{"<main><button>Leading</button>"
+        "<p>Before<button>Copy</button>after<select><option>Pick</option></select>end</p>"
+        "<p>A <button>Copy</button> B&nbsp;<select><option>Pick</option></select>C</p>"
+        "<button>Trailing</button></main>"};
+    EXPECT_EQ(document.main_text().text, "Before after end\nA B C");
+}
+
+TEST(HtmlDocument, ControlLabelsCannotMakeAnEmptyCandidateOrHeadingQualify)
+{
+    const hfs::HtmlDocument empty_main{
+        "<main><button>Only a control</button><select><option>Only a choice</option></select></main>"
+        "<article><p>Useful article</p></article>"};
+    EXPECT_EQ(empty_main.main_text().source, hfs::HtmlTextSource::article);
+    EXPECT_EQ(empty_main.main_text().text, "Useful article");
+
+    const hfs::HtmlDocument short_heading{"<div>Keep this introduction</div><h1>Title</h1>"
+        "<select><option>" + std::string(250, 'x') + "</option></select><p>Short text</p>"};
+    EXPECT_EQ(short_heading.main_text().source, hfs::HtmlTextSource::body);
+    EXPECT_EQ(short_heading.main_text().text, "Keep this introduction\nTitle\nShort text");
+
+    const hfs::HtmlDocument control_heading{"<button><h1>Control heading</h1></button>"
+        "<h1>Article heading</h1><p>" + std::string(200, 'p') + "</p>"};
+    EXPECT_EQ(control_heading.main_text().source, hfs::HtmlTextSource::heading);
+    EXPECT_EQ(control_heading.main_text().text, "Article heading\n" + std::string(200, 'p'));
+}
+
 TEST(HtmlDocument, MainTextUsesFilteredBodyWhenNoUsableContainerExists)
 {
     const hfs::HtmlDocument document{

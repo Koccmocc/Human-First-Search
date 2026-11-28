@@ -107,6 +107,12 @@ class Handler(BaseHTTPRequestHandler):
             "/content/copy": b'<title>Copy title</title><nav><a href="/content/copy-child">Copy menu</a></nav>'
                              b'<article><h1>Heading</h1><p>Caf\xc3\xa9 &amp; tea</p></article>',
             "/content/outside": b'<main><p>Other page</p></main>',
+            "/content/controls": b'<title>Controls</title><main><form>'
+                                 b'<p>Read these instructions.</p>'
+                                 b'<select><option>Search Documentation</option>'
+                                 b'<option>Search Changelog</option></select>'
+                                 b'<p>Keep<button><a href="/content/outside">Control help</a></button>'
+                                 b'this text.</p></form></main>',
             "/content/copy-child": b'<p>Copy child</p>',
         }
         body = crawl_pages.get(self.path, body)

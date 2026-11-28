@@ -69,6 +69,12 @@ private:
     char separator_{};
 };
 
+auto skip_control_label(std::uintptr_t tag) -> bool
+{
+    // Keep forms and textareas: they may hold instructions or code examples.
+    return tag == LXB_TAG_BUTTON || tag == LXB_TAG_SELECT;
+}
+
 auto skip_text(lxb_dom_node_t* node, bool semantic) -> bool
 {
     if (node->type != LXB_DOM_NODE_TYPE_ELEMENT) {
@@ -82,7 +88,7 @@ auto skip_text(lxb_dom_node_t* node, bool semantic) -> bool
         return false;
     }
     return node->local_name == LXB_TAG_NAV || node->local_name == LXB_TAG_ASIDE ||
-           node->local_name == LXB_TAG_FOOTER ||
+           node->local_name == LXB_TAG_FOOTER || skip_control_label(node->local_name) ||
            lxb_dom_element_has_attribute(lxb_dom_interface_element(node),
                reinterpret_cast<const lxb_char_t*>("hidden"), 6);
 }
@@ -101,6 +107,10 @@ auto extract_text(lxb_dom_node_t* root, bool semantic, lxb_dom_node_t* first = n
         const bool skip = skip_text(node, semantic);
         if (element && is_block(node->local_name)) {
             output.boundary();
+        }
+        if (semantic && skip && skip_control_label(node->local_name)) {
+            // Omitted inline controls still separate the surrounding words.
+            output.append(" ");
         }
         if (node->type == LXB_DOM_NODE_TYPE_TEXT) {
             const auto& data = lxb_dom_interface_character_data(node)->data;

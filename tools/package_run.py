@@ -24,6 +24,7 @@ DOCUMENTS = (
     "export-selection.md",
     "filtered-corpus-2026-11-16.md",
     "title-container-fallback.md",
+    "control-label-filter.md",
 )
 
 
