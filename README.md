@@ -12,6 +12,11 @@ For indexer development, start with [the handoff guide](docs/indexer-handoff.md)
 input fields, stable IDs, updates/chunks and verification of the local development
 snapshot. The export contract is schema 1; current extraction is `semantic-text-v5`.
 
+A short Ukrainian presentation of the crawler is available as
+[PDF](docs/presentation/crawler-short.pdf) and editable
+[PowerPoint](docs/presentation/crawler-short.pptx), with
+[speaker notes](docs/presentation/speaker-notes.md) for a 3–4 minute talk.
+
 ## Build and run
 
 Run these commands from the repository root (`Search-Engine`):
