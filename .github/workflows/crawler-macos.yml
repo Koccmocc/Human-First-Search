@@ -59,6 +59,7 @@ jobs:
           -DCMAKE_CXX_COMPILER="$(brew --prefix gcc@15)/bin/g++-15"
           -DOPENSSL_ROOT_DIR="$(brew --prefix openssl@3)"
           -DCMAKE_OSX_SYSROOT="$(xcrun --sdk macosx --show-sdk-path)"
+          -DHFS_BUILD_BENCHMARKS=ON
 
       - name: Build
         run: cmake --build --preset "${{ matrix.preset }}" --parallel 2

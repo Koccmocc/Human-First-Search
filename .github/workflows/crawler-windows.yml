@@ -62,7 +62,7 @@ jobs:
 
       - name: Configure
         # UCRT64 provides native Windows CMake/Python, not POSIX-emulated tools.
-        run: cmake --preset "${{ matrix.preset }}"
+        run: cmake --preset "${{ matrix.preset }}" -DHFS_BUILD_BENCHMARKS=ON
 
       - name: Build
         run: cmake --build --preset "${{ matrix.preset }}" --parallel 2

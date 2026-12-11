@@ -55,6 +55,7 @@ jobs:
           cmake --preset "${{ matrix.preset }}"
           -DCMAKE_C_COMPILER=gcc-14
           -DCMAKE_CXX_COMPILER=g++-14
+          -DHFS_BUILD_BENCHMARKS=ON
 
       - name: Build
         run: cmake --build --preset "${{ matrix.preset }}" --parallel 2

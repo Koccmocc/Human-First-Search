@@ -17,6 +17,17 @@ OpenSSL and SDK overrides described in the README. A build with
 `-DBUILD_TESTING=OFF` does not require Python or GoogleTest for this tool.
 Turn the option off again during configuration to remove the optional target.
 
+With both `BUILD_TESTING` and `HFS_BUILD_BENCHMARKS` enabled, CTest includes
+`crawler.extraction_benchmark`: five Python scenarios verify exact input/text
+hashes, deterministic result accounting, BOM handling, argument errors and bad
+inputs. There are no timing thresholds. All three OS workflows enable this option,
+so their suite contains 184 CTest entries; the default non-benchmark suite has 183.
+Run the tool's smoke checks alone with:
+
+```powershell
+ctest --preset release -R '^crawler.extraction_benchmark$' --output-on-failure
+```
+
 The positional arguments are one local UTF-8 HTML file (at most 2 MiB) and an
 optional iteration count from 1 to 100000, default 1000. Five warmup iterations
 precede measurement. Each iteration constructs and destroys a new DOM; the tool
