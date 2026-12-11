@@ -82,6 +82,24 @@ Those fresh jobs used GCC 14.2.0, CMake 3.31.6 and OpenSSL 3.0.13, including the
 non-Windows SHA-256 implementation and automatic dependency downloads. This
 verifies Ubuntu 24.04 x64 builds/tests; macOS and other toolchains remain unverified.
 
+### macOS continuous integration
+
+[Crawler macOS](.github/workflows/crawler-macos.yml) builds and tests the same
+Debug and Release presets on the `macos-15` hosted runner. It installs Homebrew
+`gcc@15`, `ninja` and `openssl@3`, then explicitly selects the versioned GNU
+compiler paths. The system `gcc`/`g++` aliases are not the requested GNU toolchain.
+
+Configuration receives `OPENSSL_ROOT_DIR` from `brew --prefix openssl@3` and
+`CMAKE_OSX_SYSROOT` from `xcrun --sdk macosx --show-sdk-path`. This avoids hard-coded
+Intel/Apple Silicon Homebrew prefixes and makes the SDK choice visible in logs.
+The job prints macOS/CPU and tool versions. The current standard `macos-15`
+runner uses Apple Silicon; this job does not verify Intel or cross-compilation.
+
+Triggers, read-only checkout, pinned action revisions, fresh dependency retrieval,
+loopback tests and seven-day diagnostic artifacts match the Linux workflow.
+See **Actions → Crawler macOS** for the result of a specific commit. Adding the
+workflow alone does not establish that the macOS build or tests passed.
+
 ## Run a bounded crawl
 
 Example of a small live crawl, subject to the site's robots rules:
