@@ -105,3 +105,45 @@ TEST(Language, EnforcesTheByteCapWithoutTruncatingOrGuessingFromAPrefix)
     at_limit.back() = '\xFF';
     expect_unknown(at_limit, hfs::LanguageStatus::invalid_text);
 }
+
+TEST(Language, CountsMixedAsciiAndMultibyteScalarsAtTheThreshold)
+{
+    for (const auto scalar : {std::string_view{"\xC3\xA9"}, std::string_view{"\xE2\x82\xAC"},
+                              std::string_view{"\xF0\x9F\x98\x80"}}) {
+        for (const auto ascii_before : {std::size_t{0}, std::size_t{99}, std::size_t{198}}) {
+            // Move a multibyte scalar through an otherwise ASCII 199-scalar input.
+            const auto input = std::string(ascii_before, 'a') + std::string{scalar}
+                             + std::string(198 - ascii_before, 'b');
+            expect_unknown(input, hfs::LanguageStatus::too_short);
+            const auto result = hfs::detect_language(input + 'c');
+            EXPECT_TRUE(result.status == hfs::LanguageStatus::detected ||
+                        result.status == hfs::LanguageStatus::unreliable);
+        }
+    }
+}
+
+TEST(Language, RejectsCorruptionAfterLongAsciiRunsAndUnicodeTransitions)
+{
+    for (const auto ascii_size : {std::size_t{0}, std::size_t{199}, std::size_t{4096}}) {
+        const auto prefix = std::string(ascii_size, 'a') + "\xC3\xA9" + "ASCII";
+        for (const auto bad : {std::string_view{"\0", 1}, std::string_view{"\x80"},
+                              std::string_view{"\xC2"}, std::string_view{"\xC2" "A"},
+                              std::string_view{"\xE0\x80\x80"}, std::string_view{"\xED\xA0\x80"},
+                              std::string_view{"\xF0\x80\x80\x80"}, std::string_view{"\xF4\x90\x80\x80"}}) {
+            expect_unknown(prefix + std::string{bad}, hfs::LanguageStatus::invalid_text);
+            expect_unknown(prefix + std::string{bad} + "ASCII" + "\xE2\x82\xAC",
+                           hfs::LanguageStatus::invalid_text);
+        }
+    }
+}
+
+TEST(Language, PreservesShortInputStatusForInterchangeRestrictedScalars)
+{
+    for (const auto scalar : {std::string_view{"\x01"}, std::string_view{"\xEF\xB7\x90"}}) {
+        // These are Unicode scalars, but CLD2 rejects their interchange form.
+        // Below 200 scalars the existing contract returns too_short first.
+        const auto short_input = std::string(198, 'a') + std::string{scalar};
+        expect_unknown(short_input, hfs::LanguageStatus::too_short);
+        expect_unknown(short_input + 'b', hfs::LanguageStatus::invalid_text);
+    }
+}

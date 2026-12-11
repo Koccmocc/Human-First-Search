@@ -11,13 +11,15 @@
 
 namespace {
 
-auto character_count(std::string_view text) -> std::optional<std::size_t>
+auto count_up_to_minimum(std::string_view text) -> std::optional<std::size_t>
 {
     const auto* next = reinterpret_cast<const lxb_char_t*>(text.empty() ? "" : text.data());
     const auto* end = next + text.size();
     lxb_encoding_decode_t decoder{};
     std::size_t count{};
-    while (next != end) {
+    // We only need the length gate. CLD2's checked API validates the full buffer
+    // before detection, including any malformed suffix beyond these scalars.
+    while (next != end && count < hfs::language_min_characters) {
         const auto cp = lxb_encoding_decode_utf_8_single(&decoder, &next, end);
         if (cp == 0 || cp > LXB_ENCODING_MAX_CODEPOINT) {
             return std::nullopt;
@@ -38,7 +40,11 @@ auto detect_language(std::string_view text) -> LanguageResult
     if (text.size() > language_max_bytes) {
         return {LanguageStatus::too_large, std::nullopt, 0};
     }
-    const auto characters = character_count(text);
+    // Preserve NUL rejection over the entire input, even after the length gate.
+    if (text.find('\0') != std::string_view::npos) {
+        return {LanguageStatus::invalid_text, std::nullopt, 0};
+    }
+    const auto characters = count_up_to_minimum(text);
     if (!characters) {
         return {LanguageStatus::invalid_text, std::nullopt, 0};
     }

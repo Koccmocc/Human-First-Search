@@ -1260,11 +1260,16 @@ Google-specific codes. `percent` estimates the dominant language's share of
 classified text, not the probability of a correct classification.
 
 The fixed policy is tagged `language_detection_version = "cld2-compact-v1"`.
-Input up to the byte cap is validated and counted with Lexbor's UTF-8 decoder
-before the length check; malformed short text is `invalid_text`. The minimum
-counts Unicode scalar values, including spaces and punctuation, rather than
-bytes, grapheme clusters or letters. CLD2's stricter interchange check runs only
-after the minimum length is met. Input is not repaired, truncated, decoded as
+Input up to the byte cap is checked for NUL throughout, then Lexbor validates
+and counts only the first 200 Unicode scalars (or the whole shorter input).
+Malformed short text is `invalid_text`. The minimum counts Unicode scalar values,
+including spaces and punctuation, rather than bytes, grapheme clusters or letters.
+Once the minimum is met, CLD2's checked API validates the entire original buffer
+before detection, including UTF-8 corruption after the counted prefix. See its
+[pinned implementation](https://github.com/CLD2Owners/cld2/blob/b56fa78a2fe44ac2851bae5bf4f4693a0644da7b/internal/compact_lang_det.cc#L317).
+This avoids a second full scalar-counting pass on long valid text. CLD2's stricter
+interchange check runs only after the minimum length is met. Input is not repaired,
+truncated, decoded as
 HTML or biased with URL/HTML-language hints. Dependency/allocation exceptions
 propagate. Thresholds are a conservative initial policy, not a corpus-quality
 benchmark or an English admission decision.
@@ -1276,10 +1281,13 @@ const auto result = hfs::detect_language(extracted_text);
 const auto language = result.code.value_or("unknown");
 ```
 
-Six wrapper tests cover owning results, English and non-English detection,
+Nine wrapper tests cover owning results, English and non-English detection,
 Unicode length boundaries, malformed UTF-8/NUL, non-prose and the byte limit,
-including corruption at the end of a maximum-sized buffer. The wrapper is
+including corruption at the end of a maximum-sized buffer, mixed-width threshold
+boundaries and interchange restrictions on short versus eligible inputs. The wrapper is
 independent of crawl policy; the loop applies English admission using its result.
+See [the counting optimization and measurements](docs/language-performance.md)
+for the validation rationale and local before/after comparison.
 
 ### English admission in the crawl loop
 

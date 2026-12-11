@@ -21,7 +21,7 @@ With both `BUILD_TESTING` and `HFS_BUILD_BENCHMARKS` enabled, CTest includes
 `crawler.extraction_benchmark`: five Python scenarios verify exact input/text
 hashes, deterministic result accounting, BOM handling, argument errors and bad
 inputs. There are no timing thresholds. All three OS workflows enable this option,
-so their suite contains 184 CTest entries; the default non-benchmark suite has 183.
+so their suite contains 187 CTest entries; the default non-benchmark suite has 186.
 Run the tool's smoke checks alone with:
 
 ```powershell
@@ -125,3 +125,5 @@ keep exactly the same files and confirm matching input hashes, iteration counts,
 compiler/build type and hardware. Repeat processes and compare medians, rather
 than treating one short run or a shared CI runner's timing as a performance gate.
 No optimization has been applied in this baseline step.
+The subsequent [bounded language-counting change](language-performance.md) records
+its own correctness checks and controlled comparison against that baseline.
