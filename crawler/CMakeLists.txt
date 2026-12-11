@@ -103,6 +103,11 @@ if(BUILD_TESTING)
     add_test(NAME crawler.package_run COMMAND "${Python3_EXECUTABLE}" -B
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/package_run_test.py")
     set_tests_properties(crawler.package_run PROPERTIES TIMEOUT 20)
+    if(WIN32)
+        # These suites start Python repeatedly and copy temporary artifacts. Allow
+        # for slow hosted Windows startup/IO; their child-process limits still apply.
+        set_tests_properties(crawler.verify_run crawler.package_run PROPERTIES TIMEOUT 60)
+    endif()
 
     add_test(NAME crawler.cli_crawl COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/http_fixture.py" "${Python3_EXECUTABLE}"
