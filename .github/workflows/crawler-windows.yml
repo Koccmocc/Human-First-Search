@@ -68,9 +68,10 @@ jobs:
         run: cmake --build --preset "${{ matrix.preset }}" --parallel 2
 
       - name: Test
+        # Presets resolve relative report paths inside the build directory.
         run: >-
           ctest --preset "${{ matrix.preset }}" --parallel 2
-          --output-junit "build/${{ matrix.preset }}/ctest-results.xml"
+          --output-junit ctest-results.xml
 
       - name: Save test and configuration logs
         if: ${{ !cancelled() }}
