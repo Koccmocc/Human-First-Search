@@ -1,0 +1,77 @@
+name: Crawler Linux
+
+on:
+  push:
+    branches: [main, crawler]
+  pull_request:
+    branches: [main, crawler]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crawler-linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    name: GCC 14 / ${{ matrix.preset }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      # Keep both results when only one build type fails.
+      fail-fast: false
+      matrix:
+        preset: [debug, release]
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            gcc-14 g++-14 ninja-build libssl-dev pkg-config python3
+
+      - name: Show toolchain versions
+        run: |
+          gcc-14 --version
+          g++-14 --version
+          cmake --version
+          ninja --version
+          python3 --version
+          openssl version
+
+      - name: Configure
+        # Explicit overrides select GCC 14 instead of the runner's default GCC.
+        run: >-
+          cmake --preset "${{ matrix.preset }}"
+          -DCMAKE_C_COMPILER=gcc-14
+          -DCMAKE_CXX_COMPILER=g++-14
+
+      - name: Build
+        run: cmake --build --preset "${{ matrix.preset }}" --parallel 2
+
+      - name: Test
+        run: >-
+          ctest --preset "${{ matrix.preset }}" --parallel 2
+          --output-junit "$GITHUB_WORKSPACE/build/${{ matrix.preset }}/ctest-results.xml"
+
+      - name: Save test and configuration logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: crawler-linux-${{ matrix.preset }}
+          path: |
+            build/${{ matrix.preset }}/ctest-results.xml
+            build/${{ matrix.preset }}/Testing/Temporary/
+            build/${{ matrix.preset }}/CMakeFiles/CMakeConfigureLog.yaml
+          if-no-files-found: ignore
+          retention-days: 7

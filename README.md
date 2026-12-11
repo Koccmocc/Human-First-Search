@@ -53,6 +53,27 @@ Configuration also downloads the pinned libcurl source described below.
 The robots.txt parser and its Abseil dependency are also fetched at pinned revisions.
 JSONL export additionally uses the pinned nlohmann/json header library.
 
+### Linux continuous integration
+
+[Crawler Linux](.github/workflows/crawler-linux.yml) runs on pushes and pull
+requests targeting `main` or `crawler`. It builds the existing Debug and Release
+presets separately on Ubuntu 24.04 with GCC 14, Ninja and OpenSSL development
+headers, then runs the full CTest suite. Python's loopback fixtures provide HTTP
+responses; the tests do not crawl public sites or require a local corpus.
+
+Every job starts from a fresh checkout and downloads the pinned FetchContent
+revisions. There is no dependency/build cache or machine-specific source override.
+The runner's CMake must meet the project's 3.30 minimum; the toolchain step prints
+the actual versions. Compiler overrides select `gcc-14`/`g++-14` explicitly.
+
+Open the repository's **Actions → Crawler Linux** page for the result of a
+specific commit. Each job saves JUnit results, CTest logs and CMake configuration
+logs as a seven-day artifact when those files exist, including after a failure.
+The workflow also declares `workflow_dispatch` for manual runs where GitHub
+exposes it; that requires the workflow to exist on the repository's default branch.
+GitHub actions are pinned to full commit SHAs and the token has read-only contents
+permission. A configured workflow alone is not evidence that a Linux run passed.
+
 ## Run a bounded crawl
 
 Example of a small live crawl, subject to the site's robots rules:
