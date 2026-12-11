@@ -46,6 +46,9 @@ escaping, metadata and LF endings. Hashing uses 64 KiB chunks, without loading
 the whole corpus into memory. An empty corpus has zero bytes and the standard
 empty-input SHA-256. Missing destinations have `null` artifacts; stdout is not
 fingerprinted. The manifest does not hash itself.
+Paths preserve symlinks rather than resolving them to canonical filesystem
+names. For example, macOS `/var/...` and `/private/var/...` can refer to the same
+artifact; the saved path retains the producer's lexical spelling.
 
 Start time is observed immediately before calling `crawl()`. Finish and elapsed
 time include result closure and summary flushing, before artifact hashing and

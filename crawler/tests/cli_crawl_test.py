@@ -156,7 +156,9 @@ class CliCrawl(unittest.TestCase):
             self.assertEqual(self.verify_saved_run(manifest)["artifacts"]["corpus"]["records"], 1)
             for key, path in (("corpus", corpus), ("journal", log)):
                 raw = path.read_bytes()
-                self.assertEqual(record["artifacts"][key], {"path": path.resolve().as_posix(),
+                # The manifest preserves symlinks in lexical absolute paths.
+                # On macOS, /var and /private/var can name the same temp directory.
+                self.assertEqual(record["artifacts"][key], {"path": Path(os.path.abspath(path)).as_posix(),
                     "bytes": len(raw), "sha256": "sha256:" + hashlib.sha256(raw).hexdigest()})
             timing = record["timing"]
             # Python and the C++ runtime may sample different wall-clock APIs on Windows.
