@@ -73,10 +73,17 @@ cache and no FetchContent source overrides. CTest uses loopback HTTP fixtures,
 without a public crawl or a local corpus. JUnit, CTest and CMake configuration
 logs are saved for seven days when present, including after a failure.
 
-See **Actions → Crawler Windows** for the result of a specific commit. Local
-MinGW verification and hosted CI are separate results; configuring the workflow
-alone does not establish that its builds/tests passed. MSVC and Windows ARM64
-are outside this job's scope.
+See **Actions → Crawler Windows** for the result of a specific commit.
+Verification of `2dfca75c488a74dca4d41ac31d0989259ae7c0e0` passed all
+183 CTest entries in both Debug and Release in
+[the original repository](https://github.com/Koccmocc/Human-First-Search/actions/runs/48792540429)
+and [the team repository](https://github.com/Grompesto/human-first-search/actions/runs/48792550846).
+Those fresh jobs used MSYS2 GCC 16.2.0, CMake 4.5.1, Ninja 1.13.2 and native
+Python 3.14.10. Downloaded artifacts from all four jobs contain the complete
+183-test JUnit report without failures/skips, CTest logs and CMake configuration
+logs. Pinned Abseil/CLD2 sources still emit third-party compiler warnings.
+This verifies the recorded Windows x64/UCRT64 configuration; MSVC and Windows
+ARM64 are outside this job's scope.
 
 ### Linux continuous integration
 
