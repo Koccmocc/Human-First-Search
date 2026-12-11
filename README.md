@@ -80,7 +80,8 @@ Initial verification of `c33aa1fb94e8c0157854d9ecf41354cb972e4b52` passed all
 and [the team repository](https://github.com/Grompesto/human-first-search/actions/runs/48784792662).
 Those fresh jobs used GCC 14.2.0, CMake 3.31.6 and OpenSSL 3.0.13, including the
 non-Windows SHA-256 implementation and automatic dependency downloads. This
-verifies Ubuntu 24.04 x64 builds/tests; macOS and other toolchains remain unverified.
+verifies Ubuntu 24.04 x64 builds/tests. See the following section for the separate
+macOS verification; other unlisted toolchains remain unverified.
 
 ### macOS continuous integration
 
@@ -97,8 +98,32 @@ runner uses Apple Silicon; this job does not verify Intel or cross-compilation.
 
 Triggers, read-only checkout, pinned action revisions, fresh dependency retrieval,
 loopback tests and seven-day diagnostic artifacts match the Linux workflow.
-See **Actions → Crawler macOS** for the result of a specific commit. Adding the
-workflow alone does not establish that the macOS build or tests passed.
+See **Actions → Crawler macOS** for the result of a specific commit.
+
+The first successful [macOS run](https://github.com/Grompesto/human-first-search/actions/runs/48790328473)
+for `5bf97eb8a6b1c48910a415cd588f61f689bf0805` passed all 183 CTest entries
+in both Debug and Release on macOS 15 arm64 with GCC 15.3.0 and CMake 4.5.1.
+The runner images used OpenSSL 3.5.9/3.5.10 and Python 3.15.2. The earlier run
+caught a test that canonicalized temporary paths through `/var` symlinks, contrary
+to the manifest's lexical-path contract. The expectation now preserves symlinks;
+exact file sizes and SHA-256 comparisons remain enforced. No C++ behavior changed.
+This verifies the recorded native GNU/Apple Silicon configuration, not Intel,
+Clang or cross-compilation. Run status in each repository remains independent.
+
+For a local Mac with Homebrew and Xcode Command Line Tools installed:
+
+```bash
+brew install cmake ninja gcc@15 openssl@3 python
+cmake --preset debug \
+  -DCMAKE_C_COMPILER="$(brew --prefix gcc@15)/bin/gcc-15" \
+  -DCMAKE_CXX_COMPILER="$(brew --prefix gcc@15)/bin/g++-15" \
+  -DOPENSSL_ROOT_DIR="$(brew --prefix openssl@3)" \
+  -DCMAKE_OSX_SYSROOT="$(xcrun --sdk macosx --show-sdk-path)"
+cmake --build --preset debug --parallel 2
+ctest --preset debug --parallel 2
+```
+
+Use the same compiler/OpenSSL/SDK overrides when configuring `release`.
 
 ## Run a bounded crawl
 
@@ -1128,7 +1153,8 @@ each call owns its context. This adds no downloaded dependency. Other platforms
 link `OpenSSL::Crypto` and use the streaming [EVP digest API](https://docs.openssl.org/3.0/man3/EVP_DigestInit/),
 alongside the existing OpenSSL requirement for their curl build. The Windows CNG
 path is verified locally on MinGW GCC in Debug/Release; the OpenSSL path is
-verified by the Linux CI builds/tests above. Native macOS builds remain unverified.
+verified by both Linux and macOS CI builds/tests above. Other unlisted native
+toolchains remain unverified.
 
 Seven unit scenarios check known SHA-256 vectors (including empty input and a
 million-byte message), independent Python `hashlib` reference values for UTF-8,
