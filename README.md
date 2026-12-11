@@ -53,6 +53,31 @@ Configuration also downloads the pinned libcurl source described below.
 The robots.txt parser and its Abseil dependency are also fetched at pinned revisions.
 JSONL export additionally uses the pinned nlohmann/json header library.
 
+### Windows continuous integration
+
+[Crawler Windows](.github/workflows/crawler-windows.yml) builds and tests the
+Debug and Release presets separately on `windows-2025` x64. The pinned
+[MSYS2 setup action](https://github.com/msys2/setup-msys2) installs GCC, native
+Windows CMake, Ninja and Python from the UCRT64 environment, together with Git
+for FetchContent. A minimal inherited `PATH` keeps unrelated compiler/runtime
+installations out of the job. The setup checks that Python uses `win32` paths.
+
+These are native Windows builds: curl selects Schannel and SHA-256 selects
+Windows CNG (`bcrypt`). MSYS2 supplies the build shell and toolchain; it does not
+change the crawler's Windows code paths. The current MSYS2 packages are updated
+on each job; actual tool versions are printed in the log rather than assumed.
+
+The workflow runs on pushes and pull requests targeting `main` or `crawler`,
+and supports `workflow_dispatch`. Jobs use a fresh checkout, no package/build
+cache and no FetchContent source overrides. CTest uses loopback HTTP fixtures,
+without a public crawl or a local corpus. JUnit, CTest and CMake configuration
+logs are saved for seven days when present, including after a failure.
+
+See **Actions → Crawler Windows** for the result of a specific commit. Local
+MinGW verification and hosted CI are separate results; configuring the workflow
+alone does not establish that its builds/tests passed. MSVC and Windows ARM64
+are outside this job's scope.
+
 ### Linux continuous integration
 
 [Crawler Linux](.github/workflows/crawler-linux.yml) runs on pushes and pull

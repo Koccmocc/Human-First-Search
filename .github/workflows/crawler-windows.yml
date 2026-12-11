@@ -1,0 +1,85 @@
+name: Crawler Windows
+
+on:
+  push:
+    branches: [main, crawler]
+  pull_request:
+    branches: [main, crawler]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crawler-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    name: MinGW UCRT64 / ${{ matrix.preset }}
+    runs-on: windows-2025
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [debug, release]
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install native Windows toolchain
+        uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
+        with:
+          msystem: UCRT64
+          # Keep other MinGW/MSVC installations out of the build and runtime PATH.
+          path-type: minimal
+          update: true
+          cache: false
+          install: >-
+            git
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-python
+
+      - name: Show toolchain versions
+        run: |
+          uname -sm
+          gcc --version
+          gcc -dumpmachine
+          g++ --version
+          cmake --version
+          ninja --version
+          python --version
+          python -c "import sys; print(sys.executable); assert sys.platform == 'win32', sys.platform"
+          git --version
+
+      - name: Configure
+        # UCRT64 provides native Windows CMake/Python, not POSIX-emulated tools.
+        run: cmake --preset "${{ matrix.preset }}"
+
+      - name: Build
+        run: cmake --build --preset "${{ matrix.preset }}" --parallel 2
+
+      - name: Test
+        run: >-
+          ctest --preset "${{ matrix.preset }}" --parallel 2
+          --output-junit "build/${{ matrix.preset }}/ctest-results.xml"
+
+      - name: Save test and configuration logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: crawler-windows-${{ matrix.preset }}
+          path: |
+            build/${{ matrix.preset }}/ctest-results.xml
+            build/${{ matrix.preset }}/Testing/Temporary/
+            build/${{ matrix.preset }}/CMakeFiles/CMakeConfigureLog.yaml
+          if-no-files-found: ignore
+          retention-days: 7
