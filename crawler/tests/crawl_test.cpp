@@ -156,12 +156,106 @@ TEST_F(Crawl, AdmittedEnglishTextStillDeduplicatesAndDuplicateLinksAreDiscovered
 {
     options.language_policy = hfs::CrawlLanguagePolicy::english_only;
     options.max_pages = 2;
+    std::vector<hfs::CrawlEvent> events;
+    options.on_event = [&](const auto& event) { events.push_back(event); };
     const auto summary = run({base + "/language/english", base + "/language/english-copy"});
     ASSERT_EQ(pages.size(), 2U);
     EXPECT_EQ(pages[1].url, base + "/language/english-two");
     EXPECT_EQ(summary.duplicate_texts, 1U);
     EXPECT_EQ(summary.targets_processed, 3U);
     EXPECT_EQ(summary.stop, hfs::CrawlStop::queue_empty);
+    ASSERT_EQ(events.size(), 3U);
+    ASSERT_TRUE(pages[0].language);
+    for (const auto index : {0U, 1U}) {
+        ASSERT_TRUE(events[index].language);
+        EXPECT_EQ(events[index].language->status, pages[0].language->status);
+        EXPECT_EQ(events[index].language->code, pages[0].language->code);
+        EXPECT_EQ(events[index].language->percent, pages[0].language->percent);
+    }
+    EXPECT_EQ(events[1].outcome, hfs::CrawlOutcome::duplicate_text);
+    EXPECT_EQ(events[1].final_url, base + "/language/english-copy");
+    EXPECT_EQ(events[1].http_status, 200);
+    // Events own their metadata independently of the consumer's stored pages.
+    pages[0].language->code = "changed";
+    EXPECT_EQ(events[1].language->code, "en");
+}
+
+TEST_F(Crawl, UnknownTextDuplicatesRetainMetadataAndDoNotSurviveTheSession)
+{
+    options.frontier.max_depth = 0;
+    std::vector<hfs::CrawlEvent> events;
+    options.on_event = [&](const auto& event) { events.push_back(event); };
+    const auto any = run({base + "/dedup/z", base + "/dedup/a"});
+    EXPECT_EQ(any.pages, 1U);
+    EXPECT_EQ(any.duplicate_texts, 1U);
+    ASSERT_EQ(events.size(), 2U);
+    ASSERT_TRUE(events[1].language);
+    EXPECT_EQ(events[1].outcome, hfs::CrawlOutcome::duplicate_text);
+    EXPECT_EQ(events[1].language->status, hfs::LanguageStatus::too_short);
+    EXPECT_FALSE(events[1].language->code);
+    EXPECT_EQ(events[1].language->percent, 0);
+
+    pages.clear();
+    events.clear();
+    options.language_policy = hfs::CrawlLanguagePolicy::english_only;
+    const auto english = run({base + "/dedup/z", base + "/dedup/a"});
+    EXPECT_EQ(english.pages, 0U);
+    EXPECT_EQ(english.unknown_language_pages, 2U);
+    EXPECT_EQ(english.duplicate_texts, 0U);
+    ASSERT_EQ(events.size(), 2U);
+    for (const auto& event : events) {
+        EXPECT_EQ(event.outcome, hfs::CrawlOutcome::unknown_language);
+        ASSERT_TRUE(event.language);
+        EXPECT_EQ(event.language->status, hfs::LanguageStatus::too_short);
+    }
+}
+
+TEST_F(Crawl, NonEnglishCopiesRemainLanguageRejectionsUntilAdmitted)
+{
+    options.frontier.max_depth = 0;
+    std::vector<hfs::CrawlEvent> events;
+    options.on_event = [&](const auto& event) { events.push_back(event); };
+    for (const auto policy : {hfs::CrawlLanguagePolicy::english_only, hfs::CrawlLanguagePolicy::any}) {
+        pages.clear();
+        events.clear();
+        options.language_policy = policy;
+        const auto summary = run({base + "/language/german", base + "/language/german-copy"});
+        ASSERT_EQ(events.size(), 2U);
+        for (const auto& event : events) {
+            ASSERT_TRUE(event.language);
+            EXPECT_EQ(event.language->status, hfs::LanguageStatus::detected);
+            EXPECT_EQ(event.language->code, "de");
+            EXPECT_EQ(event.language->percent, events[0].language->percent);
+        }
+        if (policy == hfs::CrawlLanguagePolicy::english_only) {
+            EXPECT_EQ(summary.non_english_pages, 2U);
+            EXPECT_EQ(summary.duplicate_texts, 0U);
+            EXPECT_TRUE(pages.empty());
+            EXPECT_EQ(events[1].outcome, hfs::CrawlOutcome::non_english);
+        } else {
+            EXPECT_EQ(summary.non_english_pages, 0U);
+            EXPECT_EQ(summary.duplicate_texts, 1U);
+            ASSERT_EQ(pages.size(), 1U);
+            EXPECT_EQ(pages[0].url, base + "/language/german");
+            EXPECT_EQ(events[1].outcome, hfs::CrawlOutcome::duplicate_text);
+        }
+    }
+    options.on_event = {};
+}
+
+TEST_F(Crawl, ExportExclusionDoesNotExposeCachedLanguageMetadata)
+{
+    options.frontier.max_depth = 0;
+    options.export_exclusions = {base + "/language/english-copy"};
+    std::vector<hfs::CrawlEvent> events;
+    options.on_event = [&](const auto& event) { events.push_back(event); };
+    const auto summary = run({base + "/language/english", base + "/language/english-copy"});
+    EXPECT_EQ(summary.pages, 1U);
+    EXPECT_EQ(summary.excluded_pages, 1U);
+    EXPECT_EQ(summary.duplicate_texts, 0U);
+    ASSERT_EQ(events.size(), 2U);
+    EXPECT_EQ(events[1].outcome, hfs::CrawlOutcome::export_excluded);
+    EXPECT_FALSE(events[1].language);
 }
 
 TEST_F(Crawl, DiscoversLinksInBreadthFirstOrderUnderRobotsAndScopePolicy)

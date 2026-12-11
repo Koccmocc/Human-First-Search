@@ -148,6 +148,7 @@ class Handler(BaseHTTPRequestHandler):
                                       '<nav><a href="/language/english-two">Another page</a></nav>',
             "/language/german": '<html lang="en"><title>' + ENGLISH_TEXT + '</title><main>' + GERMAN_TEXT + '</main>'
                                 '<nav><a href="/language/english">English child</a></nav>',
+            "/language/german-copy": '<title>Another title</title><article>' + GERMAN_TEXT + '</article>',
             "/language/short": '<title>' + ENGLISH_TEXT + '</title><main>Hello</main><nav>' + ENGLISH_TEXT +
                                '<a href="/language/english-two">Another child</a></nav>',
             "/language/numbers": '<main>' + '12345 -- ' * 50 + '</main>',

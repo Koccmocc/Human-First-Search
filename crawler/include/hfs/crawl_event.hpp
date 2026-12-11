@@ -29,7 +29,8 @@ struct CrawlEvent {
     // Checked only for status 200, before extraction.
     std::optional<HtmlInputStatus> html_input;
     std::variant<std::monostate, HttpError, FetchError> fetch_error;
-    // Present after analyzing nonempty extracted text, including language rejections.
+    // Present for nonempty extracted text, including language rejections.
+    // Text duplicates may reuse owning metadata from this session's first admission.
     std::optional<LanguageResult> language;
 };
 

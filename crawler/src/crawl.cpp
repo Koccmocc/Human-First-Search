@@ -5,6 +5,7 @@
 #include "hfs/export_filter.hpp"
 
 #include <stdexcept>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 
@@ -34,7 +35,8 @@ auto crawl(std::span<const std::string> seeds, std::vector<std::string> allowed_
     }
 
     std::unordered_set<std::string> processed_urls;
-    std::unordered_set<std::string> seen_text_hashes;
+    // Reuse language metadata for admitted text without retaining the text itself.
+    std::unordered_map<std::string, LanguageResult> admitted_text_languages;
     const auto notify = [&options](const CrawlEvent& event) {
         if (options.on_event) {
             options.on_event(event);
@@ -122,7 +124,24 @@ auto crawl(std::span<const std::string> seeds, std::vector<std::string> allowed_
             ++summary.empty_texts;
             event.outcome = CrawlOutcome::empty_text;
         } else {
-            event.language = detect_language(extracted.text);
+            std::optional<PageIdentity> identity;
+            const auto require_identity = [&]() -> const PageIdentity& {
+                if (!identity) {
+                    identity = make_page_identity(fetched->final_url, extracted.text);
+                    if (!identity) {
+                        throw std::runtime_error{"Fetched page has no valid canonical URL for its ID"};
+                    }
+                }
+                return *identity;
+            };
+            auto previous = admitted_text_languages.end();
+            // An empty index cannot yield a hit; do not hash rejected text just
+            // to search it. An admitted page still receives its identity below.
+            if (!admitted_text_languages.empty()) {
+                previous = admitted_text_languages.find(require_identity().text_hash);
+            }
+            event.language = previous == admitted_text_languages.end()
+                ? detect_language(extracted.text) : previous->second;
             const auto& language = *event.language;
             if (options.language_policy == CrawlLanguagePolicy::english_only &&
                 language.status != LanguageStatus::detected) {
@@ -132,15 +151,13 @@ auto crawl(std::span<const std::string> seeds, std::vector<std::string> allowed_
                 ++summary.non_english_pages;
                 event.outcome = CrawlOutcome::non_english;
             } else {
-                const auto identity = make_page_identity(fetched->final_url, extracted.text);
-                if (!identity) {
-                    throw std::runtime_error{"Fetched page has no valid canonical URL for its ID"};
-                }
-                if (seen_text_hashes.insert(identity->text_hash).second) {
+                if (previous == admitted_text_languages.end()) {
                     // Only admitted unique text uses the page budget and deduplication index.
+                    const auto& page_identity = require_identity();
+                    admitted_text_languages.emplace(page_identity.text_hash, language);
                     const CrawledPage page{fetched->final_url, document.title(), std::move(extracted.text),
                                            target->depth, response.status, response.content_type,
-                                           std::move(fetched->requested_urls), identity->page_id, identity->text_hash,
+                                           std::move(fetched->requested_urls), page_identity.page_id, page_identity.text_hash,
                                            fetched_at, extracted.source, event.language};
                     consume(page);
                     ++summary.pages;

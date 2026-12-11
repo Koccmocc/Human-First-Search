@@ -1091,9 +1091,13 @@ chrome, continued discovery, independent budgets and an all-empty export.
 
 The crawl loop indexes the `text_hash` values already produced by `PageIdentity`.
 The first page with each SHA-256 fingerprint reaches the consumer and optional
-JSONL file; later pages with that fingerprint increment `duplicate_texts`. Only
-fingerprints are retained for this index, so the loop does not accumulate corpus
-texts. Each call to `crawl()` starts a fresh index.
+JSONL file; later pages with that fingerprint increment `duplicate_texts`.
+The index retains each admitted fingerprint and its owning `LanguageResult`,
+so text duplicates reuse classification while keeping language metadata in their
+events. It does not retain corpus texts. Each call to `crawl()` starts a fresh index.
+Language policy is still applied before the duplicate outcome; rejected text does
+not reserve an entry. Exclusions and empty text bypass the index. See the
+[reuse rationale and local measurements](docs/admitted-text-language.md).
 
 The representative is the first encountered page under the supplied seed order,
 depth/host scheduling policy and DOM link order. The choice is repeatable for the
