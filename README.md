@@ -74,6 +74,14 @@ exposes it; that requires the workflow to exist on the repository's default bran
 GitHub actions are pinned to full commit SHAs and the token has read-only contents
 permission. A configured workflow alone is not evidence that a Linux run passed.
 
+Initial verification of `c33aa1fb94e8c0157854d9ecf41354cb972e4b52` passed all
+183 CTest entries in both Debug and Release in
+[the original repository](https://github.com/Koccmocc/Human-First-Search/actions/runs/48784788203)
+and [the team repository](https://github.com/Grompesto/human-first-search/actions/runs/48784792662).
+Those fresh jobs used GCC 14.2.0, CMake 3.31.6 and OpenSSL 3.0.13, including the
+non-Windows SHA-256 implementation and automatic dependency downloads. This
+verifies Ubuntu 24.04 x64 builds/tests; macOS and other toolchains remain unverified.
+
 ## Run a bounded crawl
 
 Example of a small live crawl, subject to the site's robots rules:
@@ -268,8 +276,8 @@ for fields, unknown metadata and current extraction limits.
 must accompany redistributed library code. Upstream tests/install are disabled;
 its headers remain private to serialization and its own tests. Offline configuration
 can use `FETCHCONTENT_SOURCE_DIR_NLOHMANN_JSON` pointing to a verified checkout.
-The MinGW checks used this override; automatic FetchContent downloading remains
-unverified. The library adds no runtime DLL.
+The local MinGW checks used this override; Linux CI verifies automatic
+FetchContent downloading. The library adds no runtime DLL.
 
 JSONL unit tests cover schema fields, escaping, repeatability, invalid UTF-8 and
 stream failures. The CLI fixture independently reads exports with Python `json`,
@@ -550,8 +558,8 @@ verified real HTTPS requests with the Windows Schannel build.
 The dependency uses the [curl license](https://github.com/curl/curl/blob/3163ec065643ba20709f190111f42c3e1fe95273/COPYING).
 Preserve its copyright and permission notice when distributing copies.
 For a verified local checkout, configure with `FETCHCONTENT_SOURCE_DIR_CURL`.
-Initial verification uses that override on MinGW-w64 GCC 15.2.0; automatic
-FetchContent network retrieval has not yet been exercised.
+Initial local verification uses that override on MinGW-w64 GCC 15.2.0;
+Linux CI also verifies automatic FetchContent network retrieval.
 
 `crawler/tests/curl_test.cpp` checks global initialization, handle creation,
 HTTP/HTTPS capabilities and the Windows TLS backend without network requests.
@@ -640,7 +648,7 @@ dependency revisions explicit and avoids upstream executables/install rules.
 
 Verified locally with MinGW GCC 15.2.0 using exact checkouts through
 `FETCHCONTENT_SOURCE_DIR_ROBOTSTXT` and `FETCHCONTENT_SOURCE_DIR_ABSEIL` overrides.
-Automatic FetchContent downloads have not been exercised. Abseil emits MinGW
+Linux CI verifies automatic FetchContent downloads. Abseil emits MinGW
 warnings for MSVC pragmas, a type-range comparison and a `%zu` diagnostic in its
 Base64 error path. They remain visible; our smoke tests do not establish correctness
 of all Abseil functionality or full robots-protocol conformance.
@@ -1101,8 +1109,8 @@ through the system `bcrypt` import library. Provider/hash handles use RAII and
 each call owns its context. This adds no downloaded dependency. Other platforms
 link `OpenSSL::Crypto` and use the streaming [EVP digest API](https://docs.openssl.org/3.0/man3/EVP_DigestInit/),
 alongside the existing OpenSSL requirement for their curl build. The Windows CNG
-path is verified on MinGW GCC in Debug/Release; the non-Windows path has not been
-built in this environment.
+path is verified locally on MinGW GCC in Debug/Release; the OpenSSL path is
+verified by the Linux CI builds/tests above. Native macOS builds remain unverified.
 
 Seven unit scenarios check known SHA-256 vectors (including empty input and a
 million-byte message), independent Python `hashlib` reference values for UTF-8,

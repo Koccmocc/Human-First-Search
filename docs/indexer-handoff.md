@@ -88,7 +88,9 @@ The crawler source is in the team's
 [`crawler` branch](https://github.com/Grompesto/human-first-search/tree/crawler).
 `SOURCE_COMMIT.txt` records the caller-declared producing revision. The
 repository README documents C++20/GCC/CMake/Ninja builds. Windows MinGW builds
-are verified; other native crawler toolchains/OS builds remain unverified here.
+are verified locally. Ubuntu 24.04 x64/GCC 14 Debug and Release builds and tests
+also pass; see the [Linux CI results](../README.md#linux-continuous-integration).
+Native macOS builds and other toolchains remain unverified.
 
 ## Input contract
 
