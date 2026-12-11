@@ -55,7 +55,11 @@ class BenchmarkSmoke(unittest.TestCase):
                       second["iterations_per_second"], second["input_mib_per_second"]]:
             self.assertTrue(math.isfinite(value) and value >= 0)
         self.assertGreater(second["elapsed_ms"], 0)
-        self.assertLessEqual(sum(stages.values()), second["elapsed_ms"])
+        # Stage and total timers accumulate independently; allow float roundoff.
+        stage_total = math.fsum(stages.values())
+        elapsed = second["elapsed_ms"]
+        self.assertTrue(stage_total <= elapsed or math.isclose(stage_total, elapsed, rel_tol=1e-12, abs_tol=0.0),
+                        (stage_total, elapsed))
         self.assertAlmostEqual(second["ms_per_iteration"], second["elapsed_ms"] / 3)
         if sys.platform in ("win32", "linux", "darwin"):
             self.assertIsInstance(second["peak_process_memory_bytes"], int)
