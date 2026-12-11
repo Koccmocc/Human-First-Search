@@ -161,3 +161,7 @@ if(BUILD_TESTING)
     )
     set_tests_properties(crawler.cli PROPERTIES TIMEOUT 15)
 endif()
+
+if(HFS_BUILD_BENCHMARKS)
+    add_subdirectory(benchmarks)
+endif()

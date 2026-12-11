@@ -157,6 +157,14 @@ ctest --preset debug --parallel 2
 
 Use the same compiler/OpenSSL/SDK overrides when configuring `release`.
 
+### Offline performance measurements
+
+The optional [extraction benchmark](docs/extraction-benchmark.md) measures HTML
+validation, DOM parsing, text/links, language detection, hashing and in-memory
+JSONL serialization, with a process peak-memory reading. It runs without a
+network or corpus and is disabled by default. The guide includes build commands,
+metric limits and a first local baseline on three synthetic input sizes.
+
 ## Run a bounded crawl
 
 Example of a small live crawl, subject to the site's robots rules:

@@ -18,6 +18,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 include(CTest)
+option(HFS_BUILD_BENCHMARKS "Build offline crawler performance tools" OFF)
 include(cmake/HtmlParser.cmake)
 include(cmake/HttpTransport.cmake)
 include(cmake/RobotsParser.cmake)
