@@ -7,3 +7,10 @@ add_test(NAME retrieval.fusion
 set_tests_properties(retrieval.fusion PROPERTIES
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
     TIMEOUT 20)
+
+add_test(NAME retrieval.store
+    COMMAND "${Python3_EXECUTABLE}" -B -m unittest discover
+        -s retrieval/tests -p test_store.py -v)
+set_tests_properties(retrieval.store PROPERTIES
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+    TIMEOUT 20)

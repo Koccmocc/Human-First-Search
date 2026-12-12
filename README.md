@@ -8,9 +8,10 @@ text deduplication. Reliable English detection is required by default. Initial
 real-site pilots cover five hosts; broader corpus quality review remains necessary.
 Development is independent of the team's Python/API/UI.
 
-The new Python indexing/retrieval component starts with a tested RRF ranking
-fusion primitive. See [the retrieval design and next steps](docs/hybrid-retrieval.md)
-for the planned SQLite/BM25 and semantic search pipeline, current limits and usage.
+The new Python indexing/retrieval component provides RRF ranking fusion and
+transactional SQLite page storage with add/update/delete. See
+[the retrieval design and next steps](docs/hybrid-retrieval.md) for the planned
+JSONL import, BM25 and semantic search pipeline, current limits and usage.
 
 For indexer development, start with [the handoff guide](docs/indexer-handoff.md):
 input fields, stable IDs, updates/chunks and verification of the local development

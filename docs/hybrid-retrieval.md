@@ -8,9 +8,9 @@ already produces the [schema 1 JSONL input](indexer-handoff.md). Its C++20 code
 remains the producer; the new `retrieval` package uses Python 3.11+ to simplify
 embedding model support and a later FastAPI adapter.
 
-**Implemented in this increment:** page-level reciprocal rank fusion (RRF),
-its immutable result type and offline unit tests. There is no page database,
-BM25 retriever, embedding model or query-to-pages search engine yet.
+**Implemented:** page-level reciprocal rank fusion (RRF), its immutable result
+type, transactional SQLite page storage and offline unit tests. JSONL file import,
+BM25 retrieval, embeddings and a query-to-pages search engine are still pending.
 
 The inspected `team/main` revision was
 `3761240` (2026-12-12): `/api/search` returns example results. This component
@@ -36,7 +36,7 @@ The planned flow is:
 
 ```mermaid
 flowchart LR
-    J[Crawler JSONL] --> D[(SQLite pages)]
+    J[Crawler JSONL: importer pending] --> D[(SQLite pages: implemented)]
     D --> B[FTS5 / BM25]
     D --> C[Token chunks and embeddings]
     Q[Query] --> B
@@ -92,8 +92,9 @@ for a failed embedding service; the future search engine must report its mode.
 ## Small implementation steps
 
 1. **Done:** independent fusion primitive, deterministic ties and validation.
-2. SQLite page schema, transactional upsert/delete, restart tests and JSONL import.
-   Preserve crawler `page_id`; importing a partial crawl must not delete absent pages.
+2. **Storage done:** SQLite page schema, transactional upsert/delete and restart
+   tests. Next: JSONL file import. Preserve crawler `page_id`; importing a partial
+   crawl must not delete absent pages.
 3. FTS5 synchronization, safe user-query handling, BM25 and page excerpts.
 4. Real encoder, token-aware chunks and persisted vectors. Store a fingerprint
    of model revision, dimension, prompts, normalization and chunking settings.
@@ -109,6 +110,52 @@ evaluation is the initial baseline; multilingual behavior requires a suitable
 model and separate evaluation. The API's `aiScore` remains a separate classifier
 output and must not be derived from retrieval scores.
 
+## Page storage
+
+`PageStore` accepts crawler-style mappings and stores the five core string fields
+(`page_id`, `url`, `title`, `text`, `text_hash`) in columns. All remaining fields,
+including `schema_version` and unknown additive provenance metadata, are stored
+as JSON. The text is stored once. No ORM, separate server or third-party Python
+package is needed; see the [Python SQLite interface](https://docs.python.org/3/library/sqlite3.html).
+
+```python
+from retrieval import PageStore
+
+# `page` is an already parsed crawler schema-1 record.
+# Create the parent directory first; keep local databases under ignored data/.
+with PageStore("data/search.sqlite3") as store:
+    store.upsert(page)
+    assert store.get(page["page_id"]) == page
+    print(store.count())
+    # store.delete(page["page_id"])  # True if present, False if already absent.
+```
+
+`upsert` replaces the complete record at the same exact `page_id`. A metadata-only
+change is saved even if the body hash is unchanged; removed metadata keys do not
+survive replacement. Different URLs with identical text remain separate pages at
+this layer. A search-time duplicate policy can be evaluated independently.
+
+`upsert_many(records)` streams a finite iterable within one transaction and
+returns the number of input records, including repeated IDs. The last occurrence
+of an ID wins. Invalid records, input iteration errors and SQL failures roll back
+the entire call, including replacements of existing pages. Unmentioned pages
+remain. Each write method commits before returning; the `with PageStore(...)`
+context closes the connection and does not wrap its body in a transaction.
+
+The boundary checks integer corpus schema 1, core string types, nonblank URL/text,
+and both SHA-256 fingerprints against the exact UTF-8 bytes. Empty titles are
+allowed. Unknown metadata must be JSON serializable; NaN/Infinity are rejected.
+This is not a replacement for the crawler audit: HTTP URL canonicalization,
+language/provenance semantics and manifest/journal consistency still require
+the [handoff verification](indexer-handoff.md). It neither normalizes text nor
+recanonicalizes URLs. Returned records are detached copies.
+
+The database has a separate application ID and storage schema version 1 (not
+the corpus schema). Opening an unrelated or unsupported database is rejected.
+Use the connection only on the creating thread; a future API adapter must manage
+its own connection lifetime. Search indexes/chunks/vectors do not exist yet;
+their consistency and invalidation will be implemented with those components.
+
 ## Tests
 
 No third-party Python packages, network or model download are needed:
@@ -117,7 +164,18 @@ No third-party Python packages, network or model download are needed:
 python -B -m unittest discover -s retrieval/tests -v
 ```
 
-The same tests run as `retrieval.fusion` in the existing CTest suite and Windows,
-Linux and macOS workflows. They verify fusion arithmetic, rank provenance,
-duplicate handling, deterministic ties, empty inputs, Top-K bounds and invalid
-arguments. They do not measure semantic or hybrid search quality.
+The same tests run as `retrieval.fusion` and `retrieval.store` in the existing CTest
+suite and Windows, Linux and macOS workflows. Fusion tests cover arithmetic,
+rank provenance, duplicate handling, deterministic ties, empty inputs and Top-K.
+Store tests use temporary on-disk databases to check reopening, full replacement,
+metadata preservation, idempotent deletion, invalid records, batch rollback after
+validation/iteration/SQL errors and rejection of unrelated/future databases.
+They do not measure semantic or hybrid search quality.
+
+A local acceptance check also saved all 500 records from the existing
+`v6-500-20261128T215127Z-corpus.jsonl`, closed/reopened the database and compared
+every field of every record. Repeating the upsert still left exactly 500 pages,
+and a second reopen preserved them. The input file was unchanged (SHA-256
+`240dd2cfb46be2ea6746c703624b0caddbdbe7c6c5748febe646edee7a2c81fa`).
+This check used a small local reader calling `upsert_many`; a supported JSONL
+import command is still the next step. Corpus data and test databases stay local.
