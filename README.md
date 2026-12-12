@@ -8,6 +8,10 @@ text deduplication. Reliable English detection is required by default. Initial
 real-site pilots cover five hosts; broader corpus quality review remains necessary.
 Development is independent of the team's Python/API/UI.
 
+The new Python indexing/retrieval component starts with a tested RRF ranking
+fusion primitive. See [the retrieval design and next steps](docs/hybrid-retrieval.md)
+for the planned SQLite/BM25 and semantic search pipeline, current limits and usage.
+
 For indexer development, start with [the handoff guide](docs/indexer-handoff.md):
 input fields, stable IDs, updates/chunks and verification of the local development
 snapshot. The export contract is schema 1; current extraction is `semantic-text-v6`.
@@ -48,7 +52,8 @@ Lexbor HTML parser. It is built from C with `gcc`; the crawler uses `g++`.
 See [the parser decision](docs/html-parser.md) for the version, license and offline override.
 With `BUILD_TESTING=ON` (the preset default), configuration also downloads the
 pinned GoogleTest 1.18.0 source. It is not needed by the application itself.
-Python 3 is required for tests: its standard library hosts the loopback HTTP fixture.
+Python 3.11+ is required for tests: its standard library hosts the loopback HTTP
+fixture and tests the retrieval component.
 Configuration also downloads the pinned libcurl source described below.
 The robots.txt parser and its Abseil dependency are also fetched at pinned revisions.
 JSONL export additionally uses the pinned nlohmann/json header library.

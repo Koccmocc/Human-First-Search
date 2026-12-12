@@ -1,0 +1,9 @@
+find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
+
+# Keep the Python component runnable on its own and in the existing CI suite.
+add_test(NAME retrieval.fusion
+    COMMAND "${Python3_EXECUTABLE}" -B -m unittest discover
+        -s retrieval/tests -p test_fusion.py -v)
+set_tests_properties(retrieval.fusion PROPERTIES
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+    TIMEOUT 20)
