@@ -1,4 +1,4 @@
-"""Durable schema-1 page storage; search indexes are added in later increments."""
+"""Durable schema-1 corpus pages with a synchronized BM25 search index."""
 
 from collections.abc import Iterable, Mapping
 from contextlib import contextmanager
@@ -7,9 +7,9 @@ import json
 from os import PathLike
 import sqlite3
 
+from .keyword import KeywordPage, keyword_expression
+from .schema import initialize_schema
 
-_APPLICATION_ID = 0x48465352  # HFSR: do not adopt an unrelated SQLite database.
-_SCHEMA_VERSION = 1
 _CORE_FIELDS = ("page_id", "url", "title", "text", "text_hash")
 
 
@@ -71,27 +71,7 @@ class PageStore:
 
     def _initialize(self) -> None:
         with self._transaction():
-            application_id = self._connection.execute("PRAGMA application_id").fetchone()[0]
-            version = self._connection.execute("PRAGMA user_version").fetchone()[0]
-            if application_id == _APPLICATION_ID and version == _SCHEMA_VERSION:
-                return
-            objects = self._connection.execute(
-                "SELECT name FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%'"
-            ).fetchall()
-            if application_id != 0 or version != 0 or objects:
-                raise ValueError("Unrelated database or unsupported retrieval schema version")
-            self._connection.execute("""
-                CREATE TABLE pages (
-                    page_id TEXT PRIMARY KEY NOT NULL,
-                    url TEXT NOT NULL,
-                    title TEXT NOT NULL,
-                    text TEXT NOT NULL,
-                    text_hash TEXT NOT NULL,
-                    metadata_json TEXT NOT NULL
-                )
-            """)
-            self._connection.execute(f"PRAGMA application_id = {_APPLICATION_ID}")
-            self._connection.execute(f"PRAGMA user_version = {_SCHEMA_VERSION}")
+            initialize_schema(self._connection)
 
     def upsert(self, record: Mapping[str, object]) -> None:
         """Insert a page or replace all of its content and metadata by page_id."""
@@ -136,6 +116,31 @@ class PageStore:
 
     def count(self) -> int:
         return self._connection.execute("SELECT count(*) FROM pages").fetchone()[0]
+
+    def search_keyword(self, query: str, *, top_k: int = 10) -> list[KeywordPage]:
+        """Return best-first BM25 matches for any literal query word.
+
+        Titles have weight 2, bodies weight 1. Excerpts are plain body text,
+        approximately 32 tokens, without inserted HTML. Ties use page_id.
+        """
+        if isinstance(top_k, bool) or not isinstance(top_k, int):
+            raise TypeError("top_k must be an integer")
+        if not 0 <= top_k <= 1000:
+            raise ValueError("top_k must be between 0 and 1000")
+        expression = keyword_expression(query)
+        if not expression or top_k == 0:
+            return []
+        rows = self._connection.execute("""
+            SELECT p.page_id, p.url, p.title,
+                   snippet(pages_fts, 1, '', '', ' ... ', 32) AS excerpt,
+                   bm25(pages_fts, 2.0, 1.0) AS cost
+            FROM pages_fts JOIN pages AS p ON p.id = pages_fts.rowid
+            WHERE pages_fts MATCH ?
+            ORDER BY cost ASC, p.page_id ASC LIMIT ?
+        """, (expression, top_k)).fetchall()
+        # SQLite's BM25 cost has the reverse sign of a higher-is-better score.
+        return [KeywordPage(row["page_id"], row["url"], row["title"],
+                            row["excerpt"], -row["cost"]) for row in rows]
 
     def close(self) -> None:
         self._connection.close()

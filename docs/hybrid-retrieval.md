@@ -9,8 +9,8 @@ remains the producer; the new `retrieval` package uses Python 3.11+ to simplify
 embedding model support and a later FastAPI adapter.
 
 **Implemented:** page-level reciprocal rank fusion (RRF), its immutable result
-type, transactional SQLite page storage, a JSONL import API/command and offline
-tests. BM25 retrieval, embeddings and a query-to-pages search engine are pending.
+type, transactional SQLite page storage, JSONL import, BM25 keyword search and
+offline tests. Embeddings and the complete hybrid query-to-pages engine are pending.
 
 The inspected `team/main` revision was
 `3761240` (2026-12-12): `/api/search` returns example results. This component
@@ -37,7 +37,7 @@ The planned flow is:
 ```mermaid
 flowchart LR
     J[Crawler JSONL import: implemented] --> D[(SQLite pages: implemented)]
-    D --> B[FTS5 / BM25]
+    D --> B[FTS5 / BM25: implemented]
     D --> C[Token chunks and embeddings]
     Q[Query] --> B
     Q --> S[Semantic cosine search]
@@ -95,7 +95,7 @@ for a failed embedding service; the future search engine must report its mode.
 2. **Done:** SQLite page schema, transactional upsert/delete, restart tests and
    JSONL file import. Preserve crawler `page_id`; importing a partial
    crawl must not delete absent pages.
-3. FTS5 synchronization, safe user-query handling, BM25 and page excerpts.
+3. **Done:** FTS5 synchronization, safe user-query handling, BM25 and page excerpts.
 4. Real encoder, token-aware chunks and persisted vectors. Store a fingerprint
    of model revision, dimension, prompts, normalization and chunking settings.
    Start with body-only embeddings; reuse only for unchanged exact input/config.
@@ -150,11 +150,13 @@ language/provenance semantics and manifest/journal consistency still require
 the [handoff verification](indexer-handoff.md). It neither normalizes text nor
 recanonicalizes URLs. Returned records are detached copies.
 
-The database has a separate application ID and storage schema version 1 (not
-the corpus schema). Opening an unrelated or unsupported database is rejected.
+The database has a separate application ID and storage schema version 2 (not
+the corpus schema). Existing owned version-1 databases are upgraded atomically
+on opening, including backfilling the search index for existing pages. Failed
+migrations roll back. Opening an unrelated or unsupported database is rejected.
 Use the connection only on the creating thread; a future API adapter must manage
-its own connection lifetime. Search indexes/chunks/vectors do not exist yet;
-their consistency and invalidation will be implemented with those components.
+its own connection lifetime. FTS triggers keep the keyword index in the same
+transaction as page writes. Chunks/vectors are still pending.
 
 ## Import crawler JSONL
 
@@ -201,22 +203,77 @@ The import checks individual records and does not replace the handoff's
 manifest/journal audit or certify content quality. Run the existing verifier
 before ingestion when accepting a crawler handoff.
 
+## BM25 keyword search
+
+After import, search an existing database:
+
+```sh
+python -B -m retrieval search-keyword "sqlite transaction" --database data/search.sqlite3 --top-k 5
+```
+
+The command returns `{"mode": "keyword", "results": [...]}`. Each result contains
+`page_id`, `url`, `title`, `excerpt` and `score`. The Python API is
+`store.search_keyword(query, top_k=10)`, returning immutable `KeywordPage` objects
+in best-first order. Pass their IDs to RRF when the semantic retriever is ready.
+This command is keyword search only; it does not claim semantic or hybrid search.
+
+Query behavior:
+
+- Normalize the query to NFC and split into Unicode words, treating punctuation
+  and underscores as separators. Repeated exact words receive one query entry.
+  Documents matching any word are candidates (OR); no phrase/boolean syntax is exposed.
+- Quote each term for FTS and bind the final expression as an SQL parameter.
+  `OR`, `NOT`, `NEAR` and field names in user input are ordinary search words.
+- Index title/body with `unicode61 remove_diacritics 2`; matching ignores case and
+  Latin accents. No stemming, synonyms or typo correction are implemented.
+  Punctuation-heavy names such as C++ are reduced to word tokens.
+- Require a string of at most 4096 characters and 64 distinct query words.
+  Empty/punctuation-only queries return no results. `top_k` must be an integer
+  from 0 to 1000; fewer than K matches are returned without padding.
+
+The baseline BM25 weights are 2 for title and 1 for body; they need relevance
+evaluation rather than assuming these are optimal. SQLite's lower-is-better
+BM25 value is negated for the returned higher-is-better `score`. Score ties use
+ascending exact `page_id`. The score is not a probability or an authorship score.
+[SQLite's FTS5 documentation](https://www.sqlite.org/fts5.html) describes its BM25
+and external-content trigger requirements.
+
+Excerpts come from the body around matching words, approximately 32 tokens, with
+ellipsis and no inserted HTML markup. A title-only match uses a body excerpt.
+Treat excerpts as plain text in the eventual UI.
+
+FTS5 is required in the Python interpreter's SQLite build. The external-content
+index stores postings against an internal integer page key; title/body remain
+in `pages` without an additional full-text copy. This internal key is stable
+across `VACUUM`; it does not replace the crawler's public string `page_id`.
+Insert/update/delete triggers maintain the index transactionally. Metadata-only
+changes do not rebuild postings, and failed imports restore both pages and index.
+Opening a v1 database creates/backfills FTS before committing storage schema 2.
+Use the application API for writes; modifying internal keys or disabling triggers
+outside it can invalidate the index. Search CLI refuses a missing database path
+instead of creating an empty store by mistake. Opening an old store may migrate it.
+
 ## Tests
 
-No third-party Python packages, network or model download are needed:
+No third-party Python packages, network or model download are needed. Python's
+SQLite library must include FTS5:
 
 ```sh
 python -B -m unittest discover -s retrieval/tests -v
 ```
 
-The same tests run as `retrieval.fusion`, `retrieval.store` and `retrieval.ingest`
-in the existing CTest suite and Windows, Linux and macOS workflows. Fusion tests cover arithmetic,
+The same tests run as `retrieval.fusion`, `retrieval.store`, `retrieval.ingest` and
+`retrieval.keyword` in the existing CTest suite and Windows, Linux and macOS
+workflows. Fusion tests cover arithmetic,
 rank provenance, duplicate handling, deterministic ties, empty inputs and Top-K.
 Store tests use temporary on-disk databases to check reopening, full replacement,
 metadata preservation, idempotent deletion, invalid records, batch rollback after
 validation/iteration/SQL errors and rejection of unrelated/future databases.
 Import tests exercise malformed JSON/UTF-8, physical line diagnostics, full-file
 rollback, empty/repeated imports, file alias protection and the actual CLI.
+Keyword tests check BM25 ordering, title weighting, excerpts, literal queries,
+limits, stale-match removal, atomic import rollback, migration/backfill, failed
+migration rollback, `VACUUM` stability and the search CLI.
 They do not measure semantic or hybrid search quality.
 
 A local acceptance check also saved all 500 records from the existing
@@ -229,3 +286,14 @@ was then run twice against a fresh database with the same corpus: both reports
 returned 500 input records and 500 stored pages, and every record matched after
 closing/reopening the database on each run. The input hash remained unchanged.
 Corpus data and test databases stay local.
+
+The BM25 acceptance check created a version-1 database using the previous store
+implementation, saved all 500 real corpus records and upgraded it with the new
+code. Every record still matched exactly, and FTS5's external-content integrity
+check passed. The CLI returned three distinct, score-ordered results for each of
+`python dictionary`, `sqlite transaction` and `postgresql index`; the source hash
+above stayed unchanged. These are functional checks, not a relevance benchmark.
+In particular, `python dictionary` placed unrelated GNU/RFC pages first. This
+baseline has no measured Recall/MRR/nDCG, and the sample exposes a real quality
+gap to investigate with corpus coverage and query labels before tuning or claiming
+that semantic fusion improves it.

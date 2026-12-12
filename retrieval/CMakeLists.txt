@@ -21,3 +21,10 @@ add_test(NAME retrieval.ingest
 set_tests_properties(retrieval.ingest PROPERTIES
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
     TIMEOUT 30)
+
+add_test(NAME retrieval.keyword
+    COMMAND "${Python3_EXECUTABLE}" -B -m unittest discover
+        -s retrieval/tests -p test_keyword.py -v)
+set_tests_properties(retrieval.keyword PROPERTIES
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+    TIMEOUT 30)

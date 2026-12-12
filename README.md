@@ -9,9 +9,10 @@ real-site pilots cover five hosts; broader corpus quality review remains necessa
 Development is independent of the team's Python/API/UI.
 
 The new Python indexing/retrieval component provides RRF ranking fusion and
-transactional SQLite page storage with add/update/delete and JSONL import. See
-[the retrieval design and next steps](docs/hybrid-retrieval.md) for the planned
-BM25 and semantic search pipeline, current limits and usage.
+transactional SQLite page storage with add/update/delete and JSONL import.
+Its BM25 keyword search returns Top-K pages and stays synchronized with page
+updates/deletions. See [the retrieval design and next steps](docs/hybrid-retrieval.md)
+for usage, current limits and the planned semantic search pipeline.
 
 For indexer development, start with [the handoff guide](docs/indexer-handoff.md):
 input fields, stable IDs, updates/chunks and verification of the local development
@@ -53,8 +54,8 @@ Lexbor HTML parser. It is built from C with `gcc`; the crawler uses `g++`.
 See [the parser decision](docs/html-parser.md) for the version, license and offline override.
 With `BUILD_TESTING=ON` (the preset default), configuration also downloads the
 pinned GoogleTest 1.18.0 source. It is not needed by the application itself.
-Python 3.11+ is required for tests: its standard library hosts the loopback HTTP
-fixture and tests the retrieval component.
+Python 3.11+ with SQLite FTS5 is required for tests: its standard library hosts the
+loopback HTTP fixture and tests the retrieval component.
 Configuration also downloads the pinned libcurl source described below.
 The robots.txt parser and its Abseil dependency are also fetched at pinned revisions.
 JSONL export additionally uses the pinned nlohmann/json header library.
