@@ -2,7 +2,7 @@
 
 `retrieval.e5.E5Encoder` loads the pinned English E5-small-v2 model and produces
 real normalized float32 vectors. [Vector storage](vector-storage.md) persists them;
-semantic page search is the next increment. [Model choice and chunking](semantic-chunking.md) describe the
+exact cosine page search is available there. [Model choice and chunking](semantic-chunking.md) describe the
 384-dimensional, 512-token, MIT-licensed baseline and its English-only scope.
 
 ## Install and prepare
@@ -77,10 +77,10 @@ token counts agreed; source SHA-256 stayed
 `240dd2cfb46be2ea6746c703624b0caddbdbe7c6c5748febe646edee7a2c81fa`.
 This exposed and fixed overlapping offsets caused by Hangul normalization.
 
-Eight explicit real-model integration tests ran with `HF_HUB_OFFLINE=1`. They
+Nine explicit real-model integration tests ran with `HF_HUB_OFFLINE=1`. They
 check shapes/dtypes/norms, query/document prefixes, invalid/oversized inputs,
 split passage encoding, configuration fingerprints, prepared-model reuse and
-transactional persistence/reopen/page lifecycle behavior.
+transactional persistence/reopen/page lifecycle behavior and persisted semantic page retrieval.
 A small hand-chosen contrast ranked a database rollback passage above astronomy
 and baking for an undo-transaction query. That is a sanity check, not a corpus
 relevance benchmark or a measured improvement over BM25.
@@ -92,5 +92,5 @@ To reproduce, install the optional dependencies, prepare the model, set
 python -B -m unittest discover -s retrieval/integration -v
 ```
 
-These eight tests are separate from the default CTest suite, which does not
-download models. Next: exact cosine page retrieval and RRF orchestration/evaluation.
+These nine tests are separate from the default CTest suite, which does not
+download models. Next: corpus indexing orchestration and RRF orchestration/evaluation.

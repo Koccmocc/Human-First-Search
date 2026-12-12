@@ -95,4 +95,5 @@ downloaded and verified. All 500 saved pages produced 3849 chunks, each at most
 512 tokens including the four prefix/special tokens. Every slice matched source
 text, and both the raw Rust tokenizer and the encoder's Transformers tokenizer
 agreed on input lengths. The original corpus SHA-256 remained unchanged.
-Vector storage, cosine retrieval and semantic/hybrid relevance evaluation remain.
+Vector storage and exact cosine retrieval are implemented. Corpus-wide semantic/
+hybrid relevance evaluation remains.

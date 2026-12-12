@@ -105,8 +105,9 @@ for a failed embedding service; the future search engine must report its mode.
 4. **Encoder/chunking done:** real E5 CPU vectors, token-aware source spans and
    a configuration fingerprint and transactional chunk/vector persistence.
    Body-only embeddings remain valid only for unchanged exact input/config.
-5. Exact cosine retrieval, maximum chunk score per page, RRF and hydrated Top-K
-   results. Updates remove stale chunks/vectors; deletion removes all representations.
+5. **Semantic retrieval done:** exact cosine, maximum chunk score per page and
+   hydrated semantic Top-K. Next: corpus indexing/RRF orchestration. Updates remove
+   stale chunks/vectors; deletion removes all page representations.
 6. Relevance evaluation comparing keyword, semantic and hybrid results, then an
    API adapter and end-to-end corpus import/update/delete/search demonstration.
 
@@ -254,7 +255,8 @@ in `pages` without an additional full-text copy. This internal key is stable
 across `VACUUM`; it does not replace the crawler's public string `page_id`.
 Insert/update/delete triggers maintain the index transactionally. Metadata-only
 changes do not rebuild postings, and failed imports restore both pages and index.
-Opening a v1 database creates/backfills FTS before committing storage schema 2.
+Upgrading a v1 database creates/backfills FTS; current storage schema 3 also
+adds semantic profile/chunk tables.
 Use the application API for writes; modifying internal keys or disabling triggers
 outside it can invalidate the index. Search CLI refuses a missing database path
 instead of creating an empty store by mistake. Opening an old store may migrate it.

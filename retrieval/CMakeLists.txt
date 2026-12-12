@@ -49,3 +49,10 @@ add_test(NAME retrieval.vectors
 set_tests_properties(retrieval.vectors PROPERTIES
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
     TIMEOUT 20)
+
+add_test(NAME retrieval.semantic
+    COMMAND "${Python3_EXECUTABLE}" -B -m unittest discover
+        -s retrieval/tests -p test_semantic.py -v)
+set_tests_properties(retrieval.semantic PROPERTIES
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+    TIMEOUT 20)

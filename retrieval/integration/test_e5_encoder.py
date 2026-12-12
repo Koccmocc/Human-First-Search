@@ -103,6 +103,33 @@ class E5EncoderIntegrationTest(unittest.TestCase):
                 store.delete(record["page_id"])
                 self.assertIsNone(store.embedding_count(record["page_id"], fingerprint))
 
+    def test_persisted_semantic_search_ranks_real_passages_after_reopen(self):
+        bodies = ["A rollback reverses uncommitted database modifications.",
+                  "A telescope observes distant galaxies.",
+                  "Bread dough rises because yeast produces gas."]
+        vectors = self.encoder.encode_passages(bodies)
+        records = []
+        for i, body in enumerate(bodies):
+            url = f"https://example.com/doc/{i}"
+            records.append({"schema_version": 1, "url": url, "title": f"Document {i}",
+                            "text": body, "page_id": "sha256:" + hashlib.sha256(url.encode()).hexdigest(),
+                            "text_hash": "sha256:" + hashlib.sha256(body.encode()).hexdigest()})
+        query = self.encoder.encode_query("How can I undo changes in a transaction?")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "pages.sqlite3"
+            with PageStore(path) as store:
+                for record, vector in zip(records, vectors):
+                    store.upsert_indexed(record, self.encoder.profile,
+                                         self.encoder.split(record["text"]), [vector])
+            with PageStore(path) as store:
+                hits = store.search_semantic(query, self.encoder.fingerprint, top_k=2)
+                self.assertEqual(len(hits), 2)
+                self.assertEqual(hits[0].page_id, records[0]["page_id"])
+                self.assertIn("rollback", hits[0].excerpt)
+                store.delete(records[0]["page_id"])
+                self.assertNotIn(records[0]["page_id"], [hit.page_id for hit in
+                                 store.search_semantic(query, self.encoder.fingerprint)])
+
 
 if __name__ == "__main__":
     unittest.main()

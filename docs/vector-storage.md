@@ -2,8 +2,8 @@
 
 Storage schema 3 adds `embedding_profiles`, `semantic_pages` and
 `semantic_chunks`. Existing schema-1/2 databases upgrade inside one transaction;
-page records and the keyword index remain intact. Vector search is the next
-increment; this step establishes persistence and lifecycle guarantees.
+page records and the keyword index remain intact. Exact cosine page search is
+available through `search_semantic` as described below.
 
 ## Save precomputed embeddings
 
@@ -56,6 +56,36 @@ These guarantees apply to writes through `PageStore`. Its connections enable
 SQLite foreign keys; manual writes that disable foreign keys/triggers can break
 invariants. See [SQLite foreign-key actions](https://www.sqlite.org/foreignkeys.html).
 
+## Exact cosine page search
+
+```python
+query_vector = encoder.encode_query("How can I undo database changes?")
+with PageStore("data/search.sqlite3") as store:
+    hits = store.search_semantic(query_vector, encoder.fingerprint, top_k=10)
+```
+
+Results are immutable `SemanticPage` objects with `page_id`, `url`, `title`,
+plain-text `excerpt`, cosine `score` and the winning `chunk_index` / character
+bounds. Each page appears once, ranked by its maximum chunk cosine. Equal chunk
+scores choose the earliest chunk; equal page scores choose ascending `page_id`.
+Scores lie in [-1, 1], including negative matches, and are not probabilities.
+The excerpt is the first 400 characters of the winning source chunk, with an
+ellipsis when needed. The stored coordinates still cover the whole chunk.
+
+The query must have the profile's dimension and finite unit-length components.
+Unknown profiles fail explicitly; no different model's vectors are substituted.
+Known profiles without current chunks return no results. `top_k` is an integer
+from 0 to 1000; fewer than K matches are not padded. Validation still applies
+when K is zero. Ranking and hydration use one read transaction, preserving a
+consistent snapshot if another connection updates or deletes a page.
+
+The first implementation scans only the requested profile's current chunks,
+decodes portable float32 values and computes exact cosine with the standard
+library. There is no approximate index or in-memory cache to become stale.
+Work is O(CD + P log P) for C chunks, dimension D and P matched pages. Benchmark
+before choosing NumPy matrix caching or FAISS for larger corpora. Maximum-chunk
+aggregation can favor longer pages; relevance evaluation remains necessary.
+
 ## Validation
 
 Ten standard-library tests use explicit small unit vectors to verify portable
@@ -63,4 +93,9 @@ bytes, reopen, replacement, independent profiles, invalidation, cascades, invali
 inputs, rollback, stale backfills and schema-2 upgrades/failure rollback. These
 geometry fixtures are not semantic relevance tests. An additional real E5
 integration test saves actual 384-dimensional vectors, reopens the database and
-checks metadata/body/delete lifecycle behavior offline.
+checks metadata/body/delete lifecycle behavior offline. Six additional geometric
+search tests cover ranking/deduplication, ties, limits, profile isolation, stale
+result removal, excerpts and a concurrent WAL writer/read-snapshot scenario.
+A ninth real-model test saves database/astronomy/baking passages, reopens SQLite
+and retrieves the database passage first for an undo-transaction query. This is
+a functional sanity check, not a relevance benchmark on the real 500-page corpus.

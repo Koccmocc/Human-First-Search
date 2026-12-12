@@ -9,6 +9,7 @@ import sqlite3
 
 from .keyword import KeywordPage, keyword_expression
 from .schema import initialize_schema
+from .semantic import SemanticPage, search_semantic
 from .vectors import prepare_embeddings, write_embeddings
 
 _CORE_FIELDS = ("page_id", "url", "title", "text", "text_hash")
@@ -60,8 +61,8 @@ class PageStore:
             raise
 
     @contextmanager
-    def _transaction(self):
-        self._connection.execute("BEGIN IMMEDIATE")
+    def _transaction(self, *, write: bool = True):
+        self._connection.execute("BEGIN IMMEDIATE" if write else "BEGIN")
         try:
             yield
             self._connection.execute("COMMIT")
@@ -129,6 +130,15 @@ class PageStore:
             WHERE p.page_id = ? AND s.fingerprint = ? GROUP BY s.page_id, s.fingerprint
         """, (page_id, fingerprint)).fetchone()
         return None if row is None else row["chunks"]
+
+    def search_semantic(self, query_vector, fingerprint: str, *, top_k: int = 10) -> list[SemanticPage]:
+        """Return distinct pages by maximum chunk cosine, in one read snapshot."""
+        if isinstance(top_k, bool) or not isinstance(top_k, int):
+            raise TypeError("top_k must be an integer")
+        if not 0 <= top_k <= 1000:
+            raise ValueError("top_k must be between 0 and 1000")
+        with self._transaction(write=False):
+            return search_semantic(self._connection, query_vector, fingerprint, top_k)
 
     def get(self, page_id: str) -> dict[str, object] | None:
         """Return a detached schema-1 record, or None when it is absent."""
