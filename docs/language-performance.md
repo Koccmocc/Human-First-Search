@@ -20,8 +20,8 @@ the detector is called. No text is sampled, truncated or repaired.
 
 Nine wrapper tests include mixed ASCII/2/3/4-byte threshold boundaries, corruption
 after long ASCII runs and Unicode transitions, and short/eligible interchange
-restrictions. The full suite has 191 CTest entries with the optional benchmark,
-or 190 without it. A separate local comparison linked the baseline wrapper from
+restrictions. The full suite has 192 CTest entries with the optional benchmark,
+or 191 without it. A separate local comparison linked the baseline wrapper from
 `a4c6c792f6d0507f02ec968f38106718e2335385` and the optimized wrapper against the
 same libraries: status, language code and percentage matched on all 6192 cases.
 These included all 500 texts in the frozen v6 corpus, every single-byte insertion

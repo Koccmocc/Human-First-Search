@@ -12,6 +12,9 @@ embedding model support and a later FastAPI adapter.
 type, transactional SQLite page storage, JSONL import, BM25 keyword search and
 offline tests. Embeddings and the complete hybrid query-to-pages engine are pending.
 
+Token-aware source-preserving chunking is also implemented. See the
+[E5 model choice, chunk contract and validation limits](semantic-chunking.md).
+
 The inspected `team/main` revision was
 `3761240` (2026-12-12): `/api/search` returns example results. This component
 does not modify that backend or assume the reverted search service is active.
@@ -29,8 +32,9 @@ does not modify that backend or assume the reverted search service is active.
 `bm25()` function. SQLite sorts its BM25 values with smaller values first.
 [Sentence Transformers](https://www.sbert.net/examples/sentence_transformer/applications/semantic-search/README.html)
 documents asymmetric query-to-passage search and the `encode_query` /
-`encode_document` interfaces. The concrete model, revision, license and CPU cost
-will be checked when that adapter is implemented; no model is downloaded now.
+`encode_document` interfaces. E5-small-v2 is the chosen English baseline at a
+pinned revision; its weights and encoder adapter are still pending. CPU cost
+and relevance remain to be measured.
 
 The planned flow is:
 

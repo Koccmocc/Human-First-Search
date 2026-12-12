@@ -1,0 +1,94 @@
+# Semantic model choice and token-aware chunks
+
+This increment implements `split_text` and its `TextChunk` result. It does not
+load model weights, compute embeddings or implement semantic search. Storage
+schema remains version 2; no chunks/vectors are persisted yet.
+
+## First model
+
+Choose [intfloat/e5-small-v2](https://huggingface.co/intfloat/e5-small-v2) as the
+initial English retrieval encoder. Its model card declares MIT licensing,
+384-dimensional embeddings and a 512-token input limit. It requires `query: `
+for queries and `passage: ` for documents, followed by normalized embeddings.
+This is a baseline choice; relevance on our corpus has not been evaluated.
+MiniLM-L6-v2 was also considered as a smaller general sentence encoder.
+
+Pin revision `ffb93f3bd4047442299a41ebb6fa998a38507c52` instead of `main`.
+The [pinned tokenizer file](https://huggingface.co/intfloat/e5-small-v2/blob/ffb93f3bd4047442299a41ebb6fa998a38507c52/tokenizer.json)
+is the intended offset tokenizer. No model files or weights are committed.
+Ukrainian/Russian retrieval needs a multilingual encoder and separate validation.
+
+The future encoder must fingerprint revision, tokenizer contents/version,
+pooling/normalization, prefixes and chunking settings. Store that configuration
+with vectors, plus each chunk's parent `page_id` and source `text_hash`.
+Changing it must invalidate incompatible cached vectors.
+
+## Chunk contract
+
+`split_text(text, tokenizer, max_tokens=512, overlap_tokens=64, prefix="passage: ")`
+returns ordered immutable `TextChunk` objects containing a zero-based `index`,
+`start_char`, exclusive `end_char`, exact source `text` and `token_count`.
+The count includes the prefix and special tokens, not just the body.
+
+The tokenizer must expose `encode(text, add_special_tokens=...)`, token IDs and
+ordered nonoverlapping character offsets. Disable padding and truncation.
+The Hugging Face Rust WordPiece interface matches this protocol; byte-offset or
+overlapping-offset tokenizers are unsupported.
+
+The body budget reserves the tokenizer's actual prefix/special-token count.
+Overlap is measured in original body tokens. The final `prefix + slice` is
+tokenized again: cutting at a WordPiece continuation can increase its standalone
+token count. Oversized windows shrink until they fit. The next window still
+advances when shrinking reduces the available overlap. An impossible single span
+raises an error rather than returning truncated content.
+
+The splitter preserves source slices, including whitespace gaps; decoding token
+IDs could normalize the original text. Empty/whitespace-only/tokenizer-empty
+bodies yield no chunks. With zero overlap, tokenizer-visible bodies reconstruct
+exactly by joining their chunks. Overlap must be smaller than the body budget;
+booleans/nonintegers/negative limits and invalid offsets are rejected. A future
+model adapter must enforce E5's 512-token maximum even though this independent
+splitter accepts other budgets for other tokenizers.
+
+## Optional tokenizer environment
+
+Core unit tests use the standard library. For the Rust tokenizer, use standard
+CPython 3.11+ with a compatible binary wheel, rather than Windows MinGW Python.
+Create an isolated environment under ignored `build/` and install:
+
+```sh
+python -m venv build/semantic-venv
+# On Windows use build/semantic-venv/Scripts/python.exe instead.
+build/semantic-venv/bin/python -m pip install -r retrieval/requirements-tokenizer.txt
+```
+
+Once the pinned `tokenizer.json` has been downloaded into `build/e5-tokenizer.json`:
+
+```python
+from tokenizers import Tokenizer
+from retrieval import split_text
+
+tokenizer = Tokenizer.from_file("build/e5-tokenizer.json")
+tokenizer.no_truncation()
+tokenizer.no_padding()
+chunks = split_text(page["text"], tokenizer)
+assert all(chunk.token_count <= 512 for chunk in chunks)
+```
+
+Importing `retrieval` never fetches a model or imports optional packages. The
+pinned tokenizer requirement is not a full environment lockfile; record the
+actual dependency versions for reproduction.
+
+## Validation and limits
+
+Nine offline tests cover source preservation, overlap, prefix/special-token
+accounting, exact boundaries, window shrinking, impossible spans, empty input
+and invalid parameters/offsets. They test window invariants with an explicit
+character tokenizer, not embedding quality, and run as `retrieval.chunking`.
+
+The separate local Rust WordPiece check uses a deliberately tiny test vocabulary
+to exercise continuation retokenization and Unicode offsets. It is not the E5
+tokenizer and does not establish E5 budget compatibility on the corpus.
+The E5 tokenizer download stalled during this increment; full E5/500-page
+acceptance remains pending. Model weights, vector storage, cosine retrieval and
+semantic/hybrid relevance evaluation are subsequent work.

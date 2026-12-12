@@ -1,0 +1,2 @@
+# Optional dependency for the pinned E5 tokenizer; core tests remain stdlib-only.
+tokenizers==0.23.3

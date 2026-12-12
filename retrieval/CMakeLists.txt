@@ -28,3 +28,10 @@ add_test(NAME retrieval.keyword
 set_tests_properties(retrieval.keyword PROPERTIES
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
     TIMEOUT 30)
+
+add_test(NAME retrieval.chunking
+    COMMAND "${Python3_EXECUTABLE}" -B -m unittest discover
+        -s retrieval/tests -p test_chunking.py -v)
+set_tests_properties(retrieval.chunking PROPERTIES
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+    TIMEOUT 20)
