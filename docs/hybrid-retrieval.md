@@ -9,8 +9,8 @@ remains the producer; the new `retrieval` package uses Python 3.11+ to simplify
 embedding model support and a later FastAPI adapter.
 
 **Implemented:** page-level reciprocal rank fusion (RRF), its immutable result
-type, transactional SQLite page storage and offline unit tests. JSONL file import,
-BM25 retrieval, embeddings and a query-to-pages search engine are still pending.
+type, transactional SQLite page storage, a JSONL import API/command and offline
+tests. BM25 retrieval, embeddings and a query-to-pages search engine are pending.
 
 The inspected `team/main` revision was
 `3761240` (2026-12-12): `/api/search` returns example results. This component
@@ -36,7 +36,7 @@ The planned flow is:
 
 ```mermaid
 flowchart LR
-    J[Crawler JSONL: importer pending] --> D[(SQLite pages: implemented)]
+    J[Crawler JSONL import: implemented] --> D[(SQLite pages: implemented)]
     D --> B[FTS5 / BM25]
     D --> C[Token chunks and embeddings]
     Q[Query] --> B
@@ -92,8 +92,8 @@ for a failed embedding service; the future search engine must report its mode.
 ## Small implementation steps
 
 1. **Done:** independent fusion primitive, deterministic ties and validation.
-2. **Storage done:** SQLite page schema, transactional upsert/delete and restart
-   tests. Next: JSONL file import. Preserve crawler `page_id`; importing a partial
+2. **Done:** SQLite page schema, transactional upsert/delete, restart tests and
+   JSONL file import. Preserve crawler `page_id`; importing a partial
    crawl must not delete absent pages.
 3. FTS5 synchronization, safe user-query handling, BM25 and page excerpts.
 4. Real encoder, token-aware chunks and persisted vectors. Store a fingerprint
@@ -156,6 +156,51 @@ Use the connection only on the creating thread; a future API adapter must manage
 its own connection lifetime. Search indexes/chunks/vectors do not exist yet;
 their consistency and invalidation will be implemented with those components.
 
+## Import crawler JSONL
+
+Run from the repository root with Python 3.11+; create the database's parent
+directory first. For the existing local snapshot:
+
+```sh
+python -B -m retrieval import-jsonl data/v6-500-20261128T215127Z-corpus.jsonl --database data/search.sqlite3
+```
+
+On success, stdout contains one JSON report and the exit code is 0:
+
+```json
+{"records_imported": 500, "total_pages": 500}
+```
+
+`records_imported` counts input records, including repeated IDs, not newly created
+rows. Reimporting the same file updates existing pages without adding duplicates.
+`total_pages` is the store's total after commit and can include earlier imports.
+An invalid record rolls back this entire import; stderr gives `path:line: reason`,
+with physical lines counted from 1. Expected import failures exit 1 without a
+success report or traceback; invalid command arguments exit 2.
+
+The Python API keeps ownership of the store with its caller:
+
+```python
+from retrieval import PageStore, import_jsonl
+
+with PageStore("data/search.sqlite3") as store:
+    count = import_jsonl(store, "data/corpus.jsonl")
+```
+
+The importer reads one physical line at a time as strict UTF-8, without loading
+the whole corpus. Each line must contain one object. Blank lines, a UTF-8 BOM,
+duplicate JSON keys (also in nested metadata), NaN/Infinity and invalid core
+fields/fingerprints are rejected. LF and CRLF are accepted, as is a final record
+without a newline. An empty file imports zero records and removes nothing.
+Repeated page IDs use the store's last-record-wins policy; snapshot absence never
+deletes a page. An unsuccessful first import may leave an initialized empty DB;
+existing page changes still roll back. The CLI requires a persistent database
+path and rejects a database that aliases its source, including hard links.
+
+The import checks individual records and does not replace the handoff's
+manifest/journal audit or certify content quality. Run the existing verifier
+before ingestion when accepting a crawler handoff.
+
 ## Tests
 
 No third-party Python packages, network or model download are needed:
@@ -164,12 +209,14 @@ No third-party Python packages, network or model download are needed:
 python -B -m unittest discover -s retrieval/tests -v
 ```
 
-The same tests run as `retrieval.fusion` and `retrieval.store` in the existing CTest
-suite and Windows, Linux and macOS workflows. Fusion tests cover arithmetic,
+The same tests run as `retrieval.fusion`, `retrieval.store` and `retrieval.ingest`
+in the existing CTest suite and Windows, Linux and macOS workflows. Fusion tests cover arithmetic,
 rank provenance, duplicate handling, deterministic ties, empty inputs and Top-K.
 Store tests use temporary on-disk databases to check reopening, full replacement,
 metadata preservation, idempotent deletion, invalid records, batch rollback after
 validation/iteration/SQL errors and rejection of unrelated/future databases.
+Import tests exercise malformed JSON/UTF-8, physical line diagnostics, full-file
+rollback, empty/repeated imports, file alias protection and the actual CLI.
 They do not measure semantic or hybrid search quality.
 
 A local acceptance check also saved all 500 records from the existing
@@ -177,5 +224,8 @@ A local acceptance check also saved all 500 records from the existing
 every field of every record. Repeating the upsert still left exactly 500 pages,
 and a second reopen preserved them. The input file was unchanged (SHA-256
 `240dd2cfb46be2ea6746c703624b0caddbdbe7c6c5748febe646edee7a2c81fa`).
-This check used a small local reader calling `upsert_many`; a supported JSONL
-import command is still the next step. Corpus data and test databases stay local.
+The initial check used a local reader calling `upsert_many`. The supported CLI
+was then run twice against a fresh database with the same corpus: both reports
+returned 500 input records and 500 stored pages, and every record matched after
+closing/reopening the database on each run. The input hash remained unchanged.
+Corpus data and test databases stay local.
