@@ -14,8 +14,10 @@ Its BM25 keyword search returns Top-K pages and stays synchronized with page
 updates/deletions. See [the retrieval design and next steps](docs/hybrid-retrieval.md)
 for usage, current limits and the planned semantic search pipeline.
 
-The next semantic-search component provides token-aware source-preserving
-[text chunking](docs/semantic-chunking.md); embeddings are not implemented yet.
+The semantic component provides token-aware source-preserving
+[text chunking](docs/semantic-chunking.md) and an optional
+[E5 CPU encoder](docs/e5-encoder.md) with verified model artifacts. Vector
+storage and hybrid search orchestration are still pending.
 
 For indexer development, start with [the handoff guide](docs/indexer-handoff.md):
 input fields, stable IDs, updates/chunks and verification of the local development

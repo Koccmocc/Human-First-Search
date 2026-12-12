@@ -35,3 +35,10 @@ add_test(NAME retrieval.chunking
 set_tests_properties(retrieval.chunking PROPERTIES
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
     TIMEOUT 20)
+
+add_test(NAME retrieval.e5_files
+    COMMAND "${Python3_EXECUTABLE}" -B -m unittest discover
+        -s retrieval/tests -p test_e5_files.py -v)
+set_tests_properties(retrieval.e5_files PROPERTIES
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+    TIMEOUT 20)

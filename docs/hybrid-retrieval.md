@@ -10,7 +10,8 @@ embedding model support and a later FastAPI adapter.
 
 **Implemented:** page-level reciprocal rank fusion (RRF), its immutable result
 type, transactional SQLite page storage, JSONL import, BM25 keyword search and
-offline tests. Embeddings and the complete hybrid query-to-pages engine are pending.
+offline tests. The optional [E5 CPU encoder](e5-encoder.md) now computes embeddings;
+vector storage and the complete hybrid query-to-pages engine are pending.
 
 Token-aware source-preserving chunking is also implemented. See the
 [E5 model choice, chunk contract and validation limits](semantic-chunking.md).
@@ -33,8 +34,8 @@ does not modify that backend or assume the reverted search service is active.
 [Sentence Transformers](https://www.sbert.net/examples/sentence_transformer/applications/semantic-search/README.html)
 documents asymmetric query-to-passage search and the `encode_query` /
 `encode_document` interfaces. E5-small-v2 is the chosen English baseline at a
-pinned revision; its weights and encoder adapter are still pending. CPU cost
-and relevance remain to be measured.
+pinned revision, with verified local weights and a working CPU adapter. Full-corpus
+embedding cost and retrieval relevance remain to be measured.
 
 The planned flow is:
 
@@ -100,9 +101,9 @@ for a failed embedding service; the future search engine must report its mode.
    JSONL file import. Preserve crawler `page_id`; importing a partial
    crawl must not delete absent pages.
 3. **Done:** FTS5 synchronization, safe user-query handling, BM25 and page excerpts.
-4. Real encoder, token-aware chunks and persisted vectors. Store a fingerprint
-   of model revision, dimension, prompts, normalization and chunking settings.
-   Start with body-only embeddings; reuse only for unchanged exact input/config.
+4. **Encoder/chunking done:** real E5 CPU vectors, token-aware source spans and
+   a configuration fingerprint. Next: persist chunks/vectors. Start with body-only
+   embeddings; reuse only for unchanged exact input/config.
 5. Exact cosine retrieval, maximum chunk score per page, RRF and hydrated Top-K
    results. Updates remove stale chunks/vectors; deletion removes all representations.
 6. Relevance evaluation comparing keyword, semantic and hybrid results, then an

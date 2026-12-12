@@ -1,6 +1,7 @@
 """Split original text into overlapping spans that fit a real tokenizer budget."""
 
 from collections.abc import Sequence
+from bisect import bisect_right
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -11,7 +12,7 @@ class Encoding(Protocol):
 
 
 class OffsetTokenizer(Protocol):
-    """Requires character offsets, with padding and truncation disabled."""
+    """Requires ordered character offsets, with padding and truncation disabled."""
 
     def encode(self, text: str, *, add_special_tokens: bool = True) -> Encoding: ...
 
@@ -61,20 +62,33 @@ def split_text(
     offsets = encoded.offsets
     if len(offsets) != len(encoded.ids):
         raise ValueError("Tokenizer must supply one character span per body token")
-    previous_end = 0
-    for start_char, end_char in offsets:
-        if not previous_end <= start_char < end_char <= len(text):
-            raise ValueError("Tokenizer offsets must be ordered nonoverlapping character spans")
-        previous_end = end_char
+    spans: list[tuple[int, int]] = []
+    token_starts: list[int] = []
+    token_ends: list[int] = []
+    previous_start = previous_end = 0
+    for i, (start_char, end_char) in enumerate(offsets):
+        if not (previous_start <= start_char < end_char <= len(text)
+                and previous_end <= end_char):
+            raise ValueError("Tokenizer offsets must be ordered character spans")
+        # Unicode normalization can expand one character into several tokens
+        # (e.g. Hangul syllables). Keep overlapping source spans together.
+        if spans and start_char < spans[-1][1]:
+            spans[-1] = (spans[-1][0], end_char)
+            token_ends[-1] = i + 1
+        else:
+            spans.append((start_char, end_char))
+            token_starts.append(i)
+            token_ends.append(i + 1)
+        previous_start, previous_end = start_char, end_char
 
     chunks: list[TextChunk] = []
-    start = 0
-    while start < len(offsets):
-        end = min(start + budget, len(offsets))
-        start_char = 0 if start == 0 else offsets[start][0]
+    start = covered = 0
+    while start < len(spans):
+        end = max(start + 1, bisect_right(token_ends, token_starts[start] + budget))
+        start_char = 0 if start == 0 else spans[start][0]
         while end > start:
             # Include gaps between tokens, and trailing whitespace on the final span.
-            end_char = offsets[end][0] if end < len(offsets) else len(text)
+            end_char = spans[end][0] if end < len(spans) else len(text)
             content = text[start_char:end_char]
             token_count = len(tokenizer.encode(prefix + content).ids)
             if token_count <= max_tokens:
@@ -82,9 +96,14 @@ def split_text(
             end -= 1
         else:
             raise ValueError("A source token span cannot fit the encoder input budget")
+        if end <= covered:
+            # Rounded overlap may produce a span fully covered by the last chunk.
+            start += 1
+            continue
         chunks.append(TextChunk(len(chunks), start_char, end_char, content, token_count))
-        if end == len(offsets):
+        covered = end
+        if end == len(spans):
             break
-        # A shrunken window can be shorter than the requested overlap: still advance.
-        start = max(start + 1, end - overlap_tokens)
+        # Round overlap to a whole source-span group, while always advancing.
+        start = max(start + 1, bisect_right(token_starts, token_ends[end - 1] - overlap_tokens) - 1)
     return chunks

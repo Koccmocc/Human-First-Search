@@ -1,0 +1,8 @@
+# Install CPU-only torch from https://download.pytorch.org/whl/cpu first.
+torch==2.15.0
+sentence-transformers==6.3.0
+transformers==5.27.1
+tokenizers==0.23.3
+numpy==2.5.5
+safetensors==0.8.0
+huggingface-hub==2.7.0

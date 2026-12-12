@@ -117,11 +117,34 @@ class ChunkingTest(unittest.TestCase):
             def encode(self, text, *, add_special_tokens=True):
                 encoded = super().encode(text, add_special_tokens=add_special_tokens)
                 if not add_special_tokens:
-                    encoded.offsets = [(0, 1), (0, 1)]
+                    encoded.offsets = [(1, 2), (0, 1)]
                 return encoded
 
         with self.assertRaisesRegex(ValueError, "ordered"):
             split_text("ab", BadTokenizer())
+
+    def test_normalization_expansion_keeps_shared_source_characters_together(self):
+        class ExpandingTokenizer(CharacterTokenizer):
+            def encode(self, text, *, add_special_tokens=True):
+                ids, offsets = [], []
+                for i, character in enumerate(text):
+                    count = 3 if character in "한국" else 1
+                    ids.extend([ord(character)] * count)
+                    offsets.extend([(i, i + 1)] * count)
+                if add_special_tokens:
+                    ids = [-1, *ids, -2]
+                    offsets = [(0, 0), *offsets, (0, 0)]
+                return Encoded(ids, offsets)
+
+        tokenizer = ExpandingTokenizer()
+        text = "한a한국b"
+        for overlap in (0, 2):
+            with self.subTest(overlap=overlap):
+                chunks = split_text(text, tokenizer, max_tokens=8, overlap_tokens=overlap, prefix="p:")
+                self.assert_coverage(text, chunks)
+                self.assertTrue(all(chunk.token_count <= 8 for chunk in chunks))
+                if overlap == 0:
+                    self.assertEqual("".join(chunk.text for chunk in chunks), text)
 
 
 if __name__ == "__main__":

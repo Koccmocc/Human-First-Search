@@ -1,8 +1,8 @@
 # Semantic model choice and token-aware chunks
 
-This increment implements `split_text` and its `TextChunk` result. It does not
-load model weights, compute embeddings or implement semantic search. Storage
-schema remains version 2; no chunks/vectors are persisted yet.
+`split_text` and its `TextChunk` result prepare source-preserving passages. The
+[optional E5 CPU encoder](e5-encoder.md) now computes real query/passage embeddings.
+Storage schema remains version 2; no chunks/vectors are persisted yet.
 
 ## First model
 
@@ -18,10 +18,9 @@ The [pinned tokenizer file](https://huggingface.co/intfloat/e5-small-v2/blob/ffb
 is the intended offset tokenizer. No model files or weights are committed.
 Ukrainian/Russian retrieval needs a multilingual encoder and separate validation.
 
-The future encoder must fingerprint revision, tokenizer contents/version,
-pooling/normalization, prefixes and chunking settings. Store that configuration
-with vectors, plus each chunk's parent `page_id` and source `text_hash`.
-Changing it must invalidate incompatible cached vectors.
+The encoder fingerprints revision, artifact hashes, runtime versions,
+pooling/normalization, prefixes and chunking settings. Future vector storage must
+save that configuration, plus each chunk's parent `page_id` and `text_hash`.
 
 ## Chunk contract
 
@@ -31,12 +30,14 @@ returns ordered immutable `TextChunk` objects containing a zero-based `index`,
 The count includes the prefix and special tokens, not just the body.
 
 The tokenizer must expose `encode(text, add_special_tokens=...)`, token IDs and
-ordered nonoverlapping character offsets. Disable padding and truncation.
-The Hugging Face Rust WordPiece interface matches this protocol; byte-offset or
-overlapping-offset tokenizers are unsupported.
+ordered character offsets. Disable padding and truncation. Adjacent tokens may
+share overlapping source spans: E5 normalization expands some Hangul characters
+into several tokens. Such spans are grouped and never split between chunks.
+Offsets must have nondecreasing starts/ends; byte-offset tokenizers are unsupported.
 
 The body budget reserves the tokenizer's actual prefix/special-token count.
-Overlap is measured in original body tokens. The final `prefix + slice` is
+Overlap is measured in original body tokens and rounded to whole source-span
+groups; fully covered redundant windows are skipped. The final `prefix + slice` is
 tokenized again: cutting at a WordPiece continuation can increase its standalone
 token count. Oversized windows shrink until they fit. The next window still
 advances when shrinking reduces the available overlap. An impossible single span
@@ -81,14 +82,17 @@ actual dependency versions for reproduction.
 
 ## Validation and limits
 
-Nine offline tests cover source preservation, overlap, prefix/special-token
+Ten offline tests cover source preservation, overlap, prefix/special-token
 accounting, exact boundaries, window shrinking, impossible spans, empty input
-and invalid parameters/offsets. They test window invariants with an explicit
+and invalid parameters/offsets, plus a Hangul expansion regression. They test window invariants with an explicit
 character tokenizer, not embedding quality, and run as `retrieval.chunking`.
 
 The separate local Rust WordPiece check uses a deliberately tiny test vocabulary
 to exercise continuation retokenization and Unicode offsets. It is not the E5
 tokenizer and does not establish E5 budget compatibility on the corpus.
-The E5 tokenizer download stalled during this increment; full E5/500-page
-acceptance remains pending. Model weights, vector storage, cosine retrieval and
-semantic/hybrid relevance evaluation are subsequent work.
+The initial E5 download stalled; the pinned tokenizer and weights are now
+downloaded and verified. All 500 saved pages produced 3849 chunks, each at most
+512 tokens including the four prefix/special tokens. Every slice matched source
+text, and both the raw Rust tokenizer and the encoder's Transformers tokenizer
+agreed on input lengths. The original corpus SHA-256 remained unchanged.
+Vector storage, cosine retrieval and semantic/hybrid relevance evaluation remain.
