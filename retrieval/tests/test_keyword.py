@@ -172,7 +172,7 @@ class KeywordSearchTest(unittest.TestCase):
             self.assertEqual(store.get(record["page_id"]), record)
             self.assertEqual(store.search_keyword("legacy")[0].page_id, record["page_id"])
         with closing(sqlite3.connect(self.database)) as connection:
-            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 2)
+            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 3)
         with PageStore(self.database) as store:
             self.assertEqual(len(store.search_keyword("legacy")), 1)
             store.upsert(make_page(text="replacement"))

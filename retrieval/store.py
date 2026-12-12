@@ -9,6 +9,7 @@ import sqlite3
 
 from .keyword import KeywordPage, keyword_expression
 from .schema import initialize_schema
+from .vectors import prepare_embeddings, write_embeddings
 
 _CORE_FIELDS = ("page_id", "url", "title", "text", "text_hash")
 
@@ -86,16 +87,48 @@ class PageStore:
         count = 0
         with self._transaction():
             for record in records:
-                self._connection.execute("""
-                    INSERT INTO pages (page_id, url, title, text, text_hash, metadata_json)
-                    VALUES (?, ?, ?, ?, ?, ?)
-                    ON CONFLICT(page_id) DO UPDATE SET
-                        url = excluded.url, title = excluded.title,
-                        text = excluded.text, text_hash = excluded.text_hash,
-                        metadata_json = excluded.metadata_json
-                """, _encode_page(record))
+                self._upsert_encoded(_encode_page(record))
                 count += 1
         return count
+
+    def _upsert_encoded(self, record: tuple) -> None:
+        self._connection.execute("""
+            INSERT INTO pages (page_id, url, title, text, text_hash, metadata_json)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(page_id) DO UPDATE SET
+                url = excluded.url, title = excluded.title,
+                text = excluded.text, text_hash = excluded.text_hash,
+                metadata_json = excluded.metadata_json
+        """, record)
+
+    def upsert_indexed(self, record: Mapping, profile: Mapping, chunks, vectors) -> str:
+        """Commit page, FTS and precomputed embeddings together; return fingerprint."""
+        encoded = _encode_page(record)
+        prepared = prepare_embeddings(profile, chunks, vectors, encoded[3])
+        with self._transaction():
+            self._upsert_encoded(encoded)
+            return write_embeddings(self._connection, encoded[0], encoded[4], prepared)
+
+    def save_embeddings(self, page_id: str, text_hash: str, profile: Mapping, chunks, vectors) -> str:
+        """Backfill an existing page; reject results for a changed/deleted source."""
+        page = self.get(page_id)
+        if page is None:
+            raise KeyError(page_id)
+        if page["text_hash"] != text_hash:
+            raise ValueError("Page text differs from the embedding source")
+        prepared = prepare_embeddings(profile, chunks, vectors, page["text"])
+        with self._transaction():
+            return write_embeddings(self._connection, page_id, text_hash, prepared)
+
+    def embedding_count(self, page_id: str, fingerprint: str) -> int | None:
+        """Return chunk count, including zero, or None when this profile is not ready."""
+        row = self._connection.execute("""
+            SELECT count(c.chunk_index) AS chunks FROM semantic_pages AS s
+            JOIN pages AS p ON p.id = s.page_id AND p.text_hash = s.text_hash
+            LEFT JOIN semantic_chunks AS c ON c.page_id = s.page_id AND c.fingerprint = s.fingerprint
+            WHERE p.page_id = ? AND s.fingerprint = ? GROUP BY s.page_id, s.fingerprint
+        """, (page_id, fingerprint)).fetchone()
+        return None if row is None else row["chunks"]
 
     def get(self, page_id: str) -> dict[str, object] | None:
         """Return a detached schema-1 record, or None when it is absent."""

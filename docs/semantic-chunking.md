@@ -2,7 +2,7 @@
 
 `split_text` and its `TextChunk` result prepare source-preserving passages. The
 [optional E5 CPU encoder](e5-encoder.md) now computes real query/passage embeddings.
-Storage schema remains version 2; no chunks/vectors are persisted yet.
+[Storage schema 3](vector-storage.md) now persists chunks/vectors transactionally.
 
 ## First model
 

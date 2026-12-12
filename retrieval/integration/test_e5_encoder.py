@@ -1,12 +1,14 @@
 """Explicit real-model tests; require a prepared local model and semantic venv."""
 
 import os
+import hashlib
 from pathlib import Path
+import tempfile
 import unittest
 
 import numpy as np
 
-from retrieval import E5Encoder, download_e5
+from retrieval import E5Encoder, PageStore, download_e5
 
 
 class E5EncoderIntegrationTest(unittest.TestCase):
@@ -75,6 +77,31 @@ class E5EncoderIntegrationTest(unittest.TestCase):
 
     def test_prepared_model_is_reused_with_network_disabled(self):
         self.assertEqual(download_e5(self.directory), self.directory)
+
+    def test_real_embeddings_survive_restart_and_follow_page_lifecycle(self):
+        text = "A rollback reverses uncommitted database modifications."
+        url = "https://example.com/transaction"
+        record = {"schema_version": 1, "url": url, "title": "Transactions", "text": text,
+                  "page_id": "sha256:" + hashlib.sha256(url.encode()).hexdigest(),
+                  "text_hash": "sha256:" + hashlib.sha256(text.encode()).hexdigest()}
+        chunks = self.encoder.split(text)
+        vectors = self.encoder.encode_passages([chunk.text for chunk in chunks])
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "pages.sqlite3"
+            with PageStore(path) as store:
+                fingerprint = store.upsert_indexed(record, self.encoder.profile, chunks, vectors)
+                self.assertEqual(fingerprint, self.encoder.fingerprint)
+            with PageStore(path) as store:
+                self.assertEqual(store.embedding_count(record["page_id"], fingerprint), len(chunks))
+                store.upsert({**record, "title": "New title"})
+                self.assertEqual(store.embedding_count(record["page_id"], fingerprint), len(chunks))
+                changed = "A commit makes transaction updates durable."
+                store.upsert({**record, "text": changed,
+                              "text_hash": "sha256:" + hashlib.sha256(changed.encode()).hexdigest()})
+                self.assertIsNone(store.embedding_count(record["page_id"], fingerprint))
+                store.upsert_indexed(record, self.encoder.profile, chunks, vectors)
+                store.delete(record["page_id"])
+                self.assertIsNone(store.embedding_count(record["page_id"], fingerprint))
 
 
 if __name__ == "__main__":

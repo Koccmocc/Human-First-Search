@@ -11,7 +11,8 @@ embedding model support and a later FastAPI adapter.
 **Implemented:** page-level reciprocal rank fusion (RRF), its immutable result
 type, transactional SQLite page storage, JSONL import, BM25 keyword search and
 offline tests. The optional [E5 CPU encoder](e5-encoder.md) now computes embeddings;
-vector storage and the complete hybrid query-to-pages engine are pending.
+[transactional vector storage](vector-storage.md) is available. The complete
+hybrid query-to-pages engine is pending.
 
 Token-aware source-preserving chunking is also implemented. See the
 [E5 model choice, chunk contract and validation limits](semantic-chunking.md).
@@ -102,8 +103,8 @@ for a failed embedding service; the future search engine must report its mode.
    crawl must not delete absent pages.
 3. **Done:** FTS5 synchronization, safe user-query handling, BM25 and page excerpts.
 4. **Encoder/chunking done:** real E5 CPU vectors, token-aware source spans and
-   a configuration fingerprint. Next: persist chunks/vectors. Start with body-only
-   embeddings; reuse only for unchanged exact input/config.
+   a configuration fingerprint and transactional chunk/vector persistence.
+   Body-only embeddings remain valid only for unchanged exact input/config.
 5. Exact cosine retrieval, maximum chunk score per page, RRF and hydrated Top-K
    results. Updates remove stale chunks/vectors; deletion removes all representations.
 6. Relevance evaluation comparing keyword, semantic and hybrid results, then an
@@ -155,13 +156,13 @@ language/provenance semantics and manifest/journal consistency still require
 the [handoff verification](indexer-handoff.md). It neither normalizes text nor
 recanonicalizes URLs. Returned records are detached copies.
 
-The database has a separate application ID and storage schema version 2 (not
-the corpus schema). Existing owned version-1 databases are upgraded atomically
-on opening, including backfilling the search index for existing pages. Failed
+The database has a separate application ID and storage schema version 3 (not
+the corpus schema). Existing owned version-1/2 databases are upgraded atomically
+on opening, including FTS backfill for version 1. Failed
 migrations roll back. Opening an unrelated or unsupported database is rejected.
 Use the connection only on the creating thread; a future API adapter must manage
 its own connection lifetime. FTS triggers keep the keyword index in the same
-transaction as page writes. Chunks/vectors are still pending.
+transaction as page writes. Body changes invalidate embeddings in that same transaction.
 
 ## Import crawler JSONL
 

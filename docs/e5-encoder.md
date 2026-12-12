@@ -1,8 +1,8 @@
 # Local E5 CPU embeddings
 
 `retrieval.e5.E5Encoder` loads the pinned English E5-small-v2 model and produces
-real normalized float32 vectors. It does not yet persist vectors or search a
-page corpus. [Model choice and chunking](semantic-chunking.md) describe the
+real normalized float32 vectors. [Vector storage](vector-storage.md) persists them;
+semantic page search is the next increment. [Model choice and chunking](semantic-chunking.md) describe the
 384-dimensional, 512-token, MIT-licensed baseline and its English-only scope.
 
 ## Install and prepare
@@ -67,7 +67,7 @@ an error. A long query must be shortened rather than silently truncated.
 is its deterministic SHA-256. It includes artifact identities, normalization,
 CPU/float32 backend, inference package versions, prefixes, chunking algorithm v2
 and overlap. Changing overlap changes the fingerprint. This prepares cache
-compatibility checks; a persistent cache is not implemented yet.
+compatibility checks used by the persistent page/profile embedding store.
 
 ## Validation
 
@@ -77,9 +77,10 @@ token counts agreed; source SHA-256 stayed
 `240dd2cfb46be2ea6746c703624b0caddbdbe7c6c5748febe646edee7a2c81fa`.
 This exposed and fixed overlapping offsets caused by Hangul normalization.
 
-Seven explicit real-model integration tests ran with `HF_HUB_OFFLINE=1`. They
+Eight explicit real-model integration tests ran with `HF_HUB_OFFLINE=1`. They
 check shapes/dtypes/norms, query/document prefixes, invalid/oversized inputs,
-split passage encoding, configuration fingerprints and prepared-model reuse.
+split passage encoding, configuration fingerprints, prepared-model reuse and
+transactional persistence/reopen/page lifecycle behavior.
 A small hand-chosen contrast ranked a database rollback passage above astronomy
 and baking for an undo-transaction query. That is a sanity check, not a corpus
 relevance benchmark or a measured improvement over BM25.
@@ -91,6 +92,5 @@ To reproduce, install the optional dependencies, prepare the model, set
 python -B -m unittest discover -s retrieval/integration -v
 ```
 
-These seven tests are separate from the default CTest suite, which does not
-download models. Next: transactional vector/chunk persistence, invalidation on
-page changes, exact cosine page retrieval and RRF orchestration/evaluation.
+These eight tests are separate from the default CTest suite, which does not
+download models. Next: exact cosine page retrieval and RRF orchestration/evaluation.
